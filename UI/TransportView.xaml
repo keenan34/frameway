@@ -1,0 +1,89 @@
+<UserControl x:Class="Frameway.UI.TransportView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Frameway.UI">
+    <UserControl.Resources>
+        <!-- Slightly smaller buttons for the file row, so the transport stays the visual anchor -->
+        <Style x:Key="Small" TargetType="ui:IconButton" BasedOn="{StaticResource {x:Type ui:IconButton}}">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontSize" Value="14"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="12,6,12,6">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="32"/>
+            <RowDefinition Height="30"/>
+            <RowDefinition Height="48"/>
+        </Grid.RowDefinitions>
+
+        <!-- File row: what is playing, where it sits in the folder, and the per-file actions -->
+        <Grid Margin="6,0,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel VerticalAlignment="Center" LastChildFill="True" Margin="0,0,12,0">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Counter}" Margin="12,0,0,0" Style="{StaticResource Time}" Foreground="{StaticResource TextTertiary}"/>
+                <Border DockPanel.Dock="Right" Margin="10,0,0,0" Padding="6,1,6,2" CornerRadius="4" Background="{StaticResource ControlFillHover}" VerticalAlignment="Center"
+                        Visibility="{Binding Proxy, Converter={StaticResource Show}}">
+                    <TextBlock Text="Proxy" FontFamily="{StaticResource FontSmall}" FontSize="11" Foreground="{StaticResource TextSecondary}"/>
+                </Border>
+                <TextBlock Text="{Binding Title}" FontFamily="{StaticResource FontText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            </DockPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:IconButton Tag="star" Click="Act" Style="{StaticResource Small}" Content="{Binding StarGlyph}" IsOn="{Binding Starred}" ui:Hint.Text="Favorite  (F)"/>
+                <!-- Split button: the palette turns the LUT on or off in one click; the chevron (or a right-click) opens the full menu -->
+                <ui:IconButton Tag="lut" Click="Act" MouseRightButtonUp="Menu" Style="{StaticResource Small}" Content="&#xE790;" IsOn="{Binding LutOn}" ui:Hint.Text="LUT on or off  (B)"/>
+                <ui:IconButton Tag="tools" Click="Act" Style="{StaticResource Small}" Width="16" FontSize="8" Content="&#xE70D;" IsOn="{Binding Tools}" Margin="-2,0,2,0" ui:Hint.Text="Choose LUT, framing guide, desqueeze"/>
+                <ui:IconButton Tag="adjust" Click="Act" Style="{StaticResource Small}" Content="&#xE9E9;" IsOn="{Binding AdjustOn}" ui:Hint.Text="Exposure, contrast and saturation  (A)"/>
+                <ui:IconButton Tag="info" Click="Act" Style="{StaticResource Small}" Content="&#xE946;" IsOn="{Binding Info}" ui:Hint.Text="Clip info  (I)"/>
+                <ui:IconButton Tag="more" Click="Act" Style="{StaticResource Small}" Content="&#xE712;" ui:Hint.Text="More options"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Timeline: times sit at both ends, as in Windows Media Player -->
+        <Grid Grid.Row="1" Visibility="{Binding Video, Converter={StaticResource Show}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="64"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="64"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Elapsed}" Style="{StaticResource Time}" HorizontalAlignment="Right" Margin="0,0,10,0"/>
+            <ui:Scrubber x:Name="Seek" Grid.Column="1" Height="28" Value="{Binding Position}" Fill="{DynamicResource Accent}"/>
+            <TextBlock Grid.Column="2" Text="{Binding Total}" Style="{StaticResource Time}" HorizontalAlignment="Left" Margin="10,0,0,0"/>
+        </Grid>
+        <TextBlock Grid.Row="1" Text="{Binding Caption}" Style="{StaticResource Time}" Foreground="{StaticResource TextTertiary}" HorizontalAlignment="Center"
+                   Visibility="{Binding Photo, Converter={StaticResource Show}}"/>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Video, Converter={StaticResource Show}}">
+                <ui:IconButton Tag="mute" Click="Act" Content="{Binding VolumeGlyph}" ui:Hint.Text="Mute  (M)"/>
+                <ui:Scrubber x:Name="Level" Width="92" Height="28" Margin="4,0,10,0" Value="{Binding Level}" Fill="{DynamicResource Accent}" WheelStep="0.0333"/>
+                <ui:IconButton Tag="speed" Click="Act" Content="{Binding Speed}" Style="{StaticResource Pill}" IsOn="{Binding SpeedOn}" IsEnabled="{Binding Video}" ui:Hint.Text="Playback speed"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:IconButton Tag="prev" Click="Act" Content="&#xE892;" ui:Hint.Text="Previous item  (Left)"/>
+                <ui:IconButton Tag="back" Click="Act" Content="&#xE76B;" Margin="4,0,0,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Previous frame  (,)"/>
+                <ui:IconButton Tag="play" Click="Act" Content="{Binding PlayGlyph}" Style="{StaticResource Play}" Margin="10,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="{Binding PlayHint}"/>
+                <ui:IconButton Tag="fwd" Click="Act" Content="&#xE76C;" Margin="0,0,4,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Next frame  (.)"/>
+                <ui:IconButton Tag="next" Click="Act" Content="&#xE893;" ui:Hint.Text="Next item  (Right)"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ui:IconButton Tag="gallery" Click="Act" Content="&#xE80A;" IsOn="{Binding Gallery}" ui:Hint.Text="Gallery  (G)"/>
+                <ui:IconButton Tag="captions" Click="Act" MouseRightButtonUp="CaptionStyle" Content="&#xE7F0;" IsOn="{Binding CaptionsOn}" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Captions on or off  (C)"/>
+                <ui:IconButton Tag="caption-style" Click="Act" Width="16" FontSize="8" Content="&#xE70D;" Margin="-4,0,2,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Make, remake and style captions"/>
+                <ui:IconButton Tag="shot" Click="Act" Content="&#xE722;" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Save frame  (S)"/>
+                <ui:IconButton Tag="options" Click="Act" Content="&#xE713;" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Playback, subtitles and audio"/>
+                <ui:IconButton Tag="pin" Click="Act" Content="&#xE7C4;" IsOn="{Binding Pinned}" ui:Hint.Text="Show clips  (T)"/>
+                <ui:IconButton Tag="full" Click="Act" Content="{Binding FullGlyph}" ui:Hint.Text="{Binding FullHint}"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

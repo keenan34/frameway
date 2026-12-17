@@ -1,0 +1,48 @@
+<UserControl x:Class="Frameway.UI.AdjustView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Frameway.UI">
+    <UserControl.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource FontText}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondary}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock" BasedOn="{StaticResource Time}">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel Width="300" Margin="16,10,10,14">
+        <Grid Margin="0,0,0,4">
+            <TextBlock Text="Adjust" FontFamily="{StaticResource FontText}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource Standard}" Tag="adjust-reset" Click="Act" Height="28" Padding="10,0" FontSize="12" Content="Reset"
+                        IsEnabled="{Binding Adjusted}" ui:Hint.Text="Back to the original picture"/>
+                <ui:IconButton Tag="adjust" Click="Act" Content="&#xE8BB;" Width="32" Height="32" FontSize="12" Margin="4,0,0,0" ui:Hint.Text="Close  (A)"/>
+            </StackPanel>
+        </Grid>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="78"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="62"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="34"/>
+                <RowDefinition Height="34"/>
+                <RowDefinition Height="34"/>
+            </Grid.RowDefinitions>
+            <TextBlock Text="Exposure" Style="{StaticResource Label}"/>
+            <ui:Scrubber x:Name="Exposure" Grid.Column="1" Height="28" Value="{Binding ExposureLevel}" Fill="{DynamicResource Accent}" WheelStep="0.0556"/>
+            <TextBlock Grid.Column="2" Text="{Binding ExposureText}" Style="{StaticResource Value}" ui:Hint.Text="Stops. [ and ] change it in thirds"/>
+            <TextBlock Grid.Row="1" Text="Contrast" Style="{StaticResource Label}"/>
+            <ui:Scrubber x:Name="Contrast" Grid.Row="1" Grid.Column="1" Height="28" Value="{Binding ContrastLevel}" Fill="{DynamicResource Accent}" WheelStep="0.05"/>
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ContrastText}" Style="{StaticResource Value}"/>
+            <TextBlock Grid.Row="2" Text="Saturation" Style="{StaticResource Label}"/>
+            <ui:Scrubber x:Name="Saturation" Grid.Row="2" Grid.Column="1" Height="28" Value="{Binding SaturationLevel}" Fill="{DynamicResource Accent}" WheelStep="0.05"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SaturationText}" Style="{StaticResource Value}"/>
+        </Grid>
+    </StackPanel>
+</UserControl>

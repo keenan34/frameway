@@ -1,0 +1,137 @@
+# Frameway
+
+A fast, good-looking Windows 11 player for photos and big camera footage. It plays 4K, 6K and 10-bit files smoothly with the GPU, lets you browse folders of clips, preview log footage with a LUT, and make AI captions entirely on your own PC.
+
+Built with .NET 8, the [mpv](https://mpv.io) engine, [FFmpeg](https://ffmpeg.org) and [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+
+## Features
+
+**Playback**
+- GPU playback through mpv (Direct3D 11, hardware decoding when your graphics card supports the format, CPU decoding otherwise)
+- Windows 11 style glass controls in one panel at the bottom; they fade away after about two seconds and come back when you move the mouse
+- Timeline with hover time, frame stepping, playback speed, volume up to 150%, borderless full screen
+- Scroll the mouse wheel to move through every photo and video in the folder; a strip of thumbnails shows where you are
+- Photos get a simpler control set and a five-second slideshow
+
+**Color, for camera footage**
+- One-click LUT preview: a built-in Panasonic V-Log to Rec.709 conversion with a film-style highlight roll-off, or any `.cube` LUT
+- Adjust panel with exposure in third stops, contrast and saturation, with or without a LUT (handy for bringing down overexposed log footage)
+- Framing guides (16:9, 9:16, 4:5, 2.39:1), anamorphic desqueeze, rotate, zoom and pan
+- Clip info: resolution, codec, pixel format, frame rate, bitrate, decoder and dropped frames
+
+**Media explorer**
+- Browse folders and drives inside the app; folders show a contact sheet of their first four clips
+- Clickable path, Up/Backspace, sort by name, date or type; picking a clip plays that folder as a playlist
+- High-quality thumbnails made from the files themselves, several at a time, cached for next time
+- Hidden, system and macOS `._` files are skipped
+
+**AI captions, made on your PC**
+- Press `C` and Whisper (large-v3-turbo) transcribes the clip locally: no account, no upload, no tokens
+- On NVIDIA GPUs a minute of audio takes about a second; other PCs use FFmpeg on the CPU (slower than real time)
+- Hollywood-standard look by default (white Arial with outline and shadow), with any font, bold, italic, color, size, outline, shadow or a dark box
+- Captions are saved and come back next time you open the clip
+
+**Also:** save a frame as a JPEG of at most 2 MB, favorites, subtitle and audio track selection, review proxies for heavy footage, and file associations that keep Windows' own type names (“MP4 Video”, not “Frameway Video”).
+
+## Build it yourself
+
+You need **Windows 10 or 11 (x64)**, the **[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)** and **[Git](https://git-scm.com)**. Then, in PowerShell:
+
+```powershell
+git clone https://github.com/keenan34/frameway.git
+cd frameway
+.\build.ps1
+.\Release\Frameway.exe
+```
+
+The first build downloads the mpv engine (about 31 MB) and FFmpeg (about 240 MB) into `deps\`; later builds reuse them.
+
+To build the installer too:
+
+```powershell
+.\build.ps1 -Installer
+```
+
+That creates `Setup\Frameway-Setup.msi`, a per-user install (no administrator rights needed) with Start menu and desktop shortcuts and file associations for common photo and video formats. Open Windows Settings > Apps > Default apps if you want Frameway to be the default player.
+
+If PowerShell refuses to run the script, allow local scripts for this session first:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+```
+
+### Smart App Control
+
+Builds you make yourself are not code-signed. If **Smart App Control** is on (Windows Security > App & browser control), Windows will block them, because it only allows signed apps or apps it has seen on many PCs. Either turn Smart App Control off, or wait for a signed release.
+
+## Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| Space | Play or pause (photos: start or stop the slideshow) |
+| ← → or mouse wheel | Previous or next item |
+| J / L | Back or forward 5 seconds |
+| , / . | Step one frame |
+| ↑ / ↓ | Volume |
+| M | Mute |
+| Enter or double-click | Full screen |
+| Esc | Leave full screen or the explorer |
+| G | Media explorer |
+| Backspace | Up one folder (in the explorer) |
+| T | Show or hide the thumbnail strip |
+| F | Favorite |
+| I | Clip info |
+| B | LUT on or off |
+| A | Exposure, contrast and saturation |
+| [ / ] | Exposure down or up a third of a stop |
+| C | Captions (made the first time) |
+| S | Save frame as JPEG |
+| R | Rotate 90° |
+| Ctrl + wheel, then drag | Zoom and pan |
+| 0 | Fit to window |
+| Ctrl + O | Open files |
+
+Right-click the picture for color tools, framing guides and desqueeze.
+
+You can also start Frameway straight in the explorer: `Frameway.exe --browse "D:\Footage"`.
+
+## Where things are stored
+
+Everything Frameway keeps is under `%LOCALAPPDATA%\Frameway`:
+
+| Folder or file | What it holds |
+| --- | --- |
+| `settings.json` | Volume, favorites, recent files, caption style and other preferences |
+| `Previews\` | Thumbnail cache (trimmed to about 512 MB) |
+| `Captions\` | Captions you have made |
+| `Models\` | The Whisper speech model (about 550 MB, downloaded the first time you make captions) |
+| `Whisper\` | The NVIDIA GPU captioner (about 700 MB download, only on PCs with an NVIDIA GPU) |
+
+Your original files are never modified.
+
+## Project layout
+
+| File | What it does |
+| --- | --- |
+| `Program.cs` | Startup, settings, opening files, playback, full screen |
+| `Chrome.cs` | Glass controls layout, media explorer, actions |
+| `Controls.cs` | Mouse and keyboard, menus, frame saving |
+| `Captions.cs` | Whisper captions and caption style |
+| `Thumbnails.cs` | Thumbnail pipeline and cache |
+| `Engine.cs` | The mpv wrapper and the built-in V-Log LUT |
+| `UI\` | WPF views, theme and controls (Windows 11 Fluent style) |
+| `Installer.wxs` | WiX installer definition |
+| `Check.cs`, `MakeSamples.ps1` | Self-test mode (`Frameway.exe --test <folder>`) and synthetic test clips |
+
+## Credits
+
+Frameway stands on these open-source projects:
+
+- [mpv](https://mpv.io), built by [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake): playback
+- [FFmpeg](https://ffmpeg.org), built by [Gyan Doshi](https://www.gyan.dev/ffmpeg/builds/): thumbnails, frame saving, CPU captions
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI's [Whisper](https://github.com/openai/whisper) models: captions
+- [.NET](https://dotnet.microsoft.com) and [WiX Toolset](https://wixtoolset.org)
+
+## License
+
+Frameway is free software under the [GNU General Public License v3.0](LICENSE). You can use, study, change and share it; if you share a changed version, it has to stay under the same license with its source available. The mpv and FFmpeg builds it uses are GPL-licensed as well.

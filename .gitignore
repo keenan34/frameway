@@ -1,0 +1,35 @@
+# Build output
+bin/
+obj/
+Release/
+Setup/
+*.msi
+*.wixpdb
+
+# Downloaded by build.ps1 (too large for the repo)
+deps/
+libmpv-2.dll
+ffmpeg.exe
+
+# Local tooling and machine-specific setup
+.sdk/
+.tools/
+NuGet.Config
+*.user
+.vs/
+
+# Generated test media (MakeSamples.ps1) and archived local builds
+Samples/
+Versions/
+Legacy build/
+
+# mpv C headers (not used by the C# app)
+include/
+
+# The earlier browser prototype and local notes
+Frameway.html
+Browser version.txt
+Frameway - old browser version.lnk
+check.cjs
+*.pending
+README.txt

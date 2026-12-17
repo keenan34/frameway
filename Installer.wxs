@@ -1,0 +1,335 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Frameway" Manufacturer="Frameway" Version="1.8.4" UpgradeCode="be566dae-2f44-4888-8231-38b1c51ec367" Scope="perUser">
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Frameway is installed."/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="low"/>
+    <Icon Id="AppIcon.ico" SourceFile="Frameway.ico"/>
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico"/>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="AppsFolder" Name="Programs">
+        <Directory Id="INSTALLDIR" Name="Frameway"/>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder"/>
+    <StandardDirectory Id="ProgramMenuFolder"/>
+    <ComponentGroup Id="Player" Directory="INSTALLDIR">
+      <Component Id="File0" Guid="fb2a8d12-eb15-44bf-8886-952ccb41f017">
+        <File Id="Payload0" Source="Release\Frameway.exe"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="Frameway.exe" Type="string" Value="[INSTALLDIR]Frameway.exe" KeyPath="yes"/>
+      </Component>
+      <Component Id="File1" Guid="640c8ae9-ab5c-413e-9d87-09ebb3d9571e">
+        <File Id="Payload1" Source="Release\libmpv-2.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="libmpv-2.dll" Type="string" Value="[INSTALLDIR]libmpv-2.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="File2" Guid="c0c1099e-3cbb-47ac-bc71-0a4561bd3f28">
+        <File Id="Payload2" Source="Release\D3DCompiler_47_cor3.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="D3DCompiler_47_cor3.dll" Type="string" Value="[INSTALLDIR]D3DCompiler_47_cor3.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="File3" Guid="8794d4ce-1ac6-45e3-ae47-77959efaa55d">
+        <File Id="Payload3" Source="Release\PenImc_cor3.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="PenImc_cor3.dll" Type="string" Value="[INSTALLDIR]PenImc_cor3.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="File4" Guid="e6bc270d-b23e-47da-8429-bdbf382e587a">
+        <File Id="Payload4" Source="Release\PresentationNative_cor3.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="PresentationNative_cor3.dll" Type="string" Value="[INSTALLDIR]PresentationNative_cor3.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="File5" Guid="bcc95108-e819-4056-8678-771b0d0cd813">
+        <File Id="Payload5" Source="Release\vcruntime140_cor3.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="vcruntime140_cor3.dll" Type="string" Value="[INSTALLDIR]vcruntime140_cor3.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="File6" Guid="77157354-b9ca-479a-8947-5dd155f3dae3">
+        <File Id="Payload6" Source="Release\wpfgfx_cor3.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="wpfgfx_cor3.dll" Type="string" Value="[INSTALLDIR]wpfgfx_cor3.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="File7" Guid="28ac1144-3291-44ee-8b9f-028b88a50be9">
+        <File Id="Payload7" Source="Release\ffmpeg.exe"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="ffmpeg.exe" Type="string" Value="[INSTALLDIR]ffmpeg.exe" KeyPath="yes"/>
+      </Component>
+      <Component Id="FileAssociations" Guid="2c85674a-bfbe-45b6-90c8-f3e89d6bf330">
+        <RemoveFolder Id="AppDir" Directory="INSTALLDIR" On="uninstall"/>
+        <Shortcut Id="DesktopLink" Directory="DesktopFolder" Name="Frameway" Icon="AppIcon.ico" Target="[INSTALLDIR]Frameway.exe" WorkingDirectory="INSTALLDIR"/>
+        <Shortcut Id="ProgramsLink" Directory="ProgramMenuFolder" Name="Frameway" Icon="AppIcon.ico" Target="[INSTALLDIR]Frameway.exe" WorkingDirectory="INSTALLDIR"/>
+        <RegistryValue Root="HKCU" Key="Software\RegisteredApplications" Name="Frameway" Type="string" Value="Software\Frameway\Capabilities" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities" Name="ApplicationName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities" Name="ApplicationDescription" Type="string" Value="Browse photos and play high-resolution videos."/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities" Name="ApplicationIcon" Type="string" Value="[INSTALLDIR]Frameway.exe,0"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <!-- .mov keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mov" Type="string" Value="QuickTime Movie"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mov" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9936"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mov\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mov\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mov\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".mov" Type="string" Value="Frameway.mov"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.mov\OpenWithProgids" Name="Frameway.mov" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".mov" Type="string" Value=""/>
+        <!-- .mp4 keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mp4" Type="string" Value="MP4 Video"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mp4" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9932"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mp4\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mp4\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mp4\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".mp4" Type="string" Value="Frameway.mp4"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.mp4\OpenWithProgids" Name="Frameway.mp4" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".mp4" Type="string" Value=""/>
+        <!-- .mkv keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mkv" Type="string" Value="MKV Video"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mkv" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9950"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mkv\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mkv\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mkv\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".mkv" Type="string" Value="Frameway.mkv"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.mkv\OpenWithProgids" Name="Frameway.mkv" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".mkv" Type="string" Value=""/>
+        <!-- .m4v keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m4v" Type="string" Value="MP4 Video"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m4v" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9932"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m4v\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m4v\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m4v\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".m4v" Type="string" Value="Frameway.m4v"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.m4v\OpenWithProgids" Name="Frameway.m4v" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".m4v" Type="string" Value=""/>
+        <!-- .webm keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webm" Type="string" Value="WEBM File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webm\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webm\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webm\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".webm" Type="string" Value="Frameway.webm"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.webm\OpenWithProgids" Name="Frameway.webm" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".webm" Type="string" Value=""/>
+        <!-- .avi keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avi" Type="string" Value="Video Clip"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avi" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9905"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avi\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-731"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avi\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avi\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".avi" Type="string" Value="Frameway.avi"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.avi\OpenWithProgids" Name="Frameway.avi" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".avi" Type="string" Value=""/>
+        <!-- .mts keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mts" Type="string" Value="AVCHD Video"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mts" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9934"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mts\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mts\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mts\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".mts" Type="string" Value="Frameway.mts"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.mts\OpenWithProgids" Name="Frameway.mts" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".mts" Type="string" Value=""/>
+        <!-- .m2ts keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2ts" Type="string" Value="AVCHD Video"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2ts" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9934"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2ts\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2ts\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2ts\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".m2ts" Type="string" Value="Frameway.m2ts"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.m2ts\OpenWithProgids" Name="Frameway.m2ts" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".m2ts" Type="string" Value=""/>
+        <!-- .mpg keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpg" Type="string" Value="Movie Clip"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpg" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9902"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpg\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-733"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpg\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpg\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".mpg" Type="string" Value="Frameway.mpg"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.mpg\OpenWithProgids" Name="Frameway.mpg" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".mpg" Type="string" Value=""/>
+        <!-- .mpeg keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpeg" Type="string" Value="Movie Clip"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpeg" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9902"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpeg\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-733"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpeg\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mpeg\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".mpeg" Type="string" Value="Frameway.mpeg"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.mpeg\OpenWithProgids" Name="Frameway.mpeg" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".mpeg" Type="string" Value=""/>
+        <!-- .wmv keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.wmv" Type="string" Value="Windows Media Audio/Video file"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.wmv" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9914"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.wmv\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-736"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.wmv\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.wmv\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".wmv" Type="string" Value="Frameway.wmv"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.wmv\OpenWithProgids" Name="Frameway.wmv" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".wmv" Type="string" Value=""/>
+        <!-- .flv keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.flv" Type="string" Value="FLV File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.flv\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.flv\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.flv\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".flv" Type="string" Value="Frameway.flv"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.flv\OpenWithProgids" Name="Frameway.flv" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".flv" Type="string" Value=""/>
+        <!-- .ts keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ts" Type="string" Value="TS File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ts\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ts\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ts\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".ts" Type="string" Value="Frameway.ts"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.ts\OpenWithProgids" Name="Frameway.ts" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".ts" Type="string" Value=""/>
+        <!-- .mxf keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mxf" Type="string" Value="MXF File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mxf\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mxf\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.mxf\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".mxf" Type="string" Value="Frameway.mxf"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.mxf\OpenWithProgids" Name="Frameway.mxf" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".mxf" Type="string" Value=""/>
+        <!-- .vob keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.vob" Type="string" Value="VOB File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.vob\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.vob\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.vob\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".vob" Type="string" Value="Frameway.vob"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.vob\OpenWithProgids" Name="Frameway.vob" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".vob" Type="string" Value=""/>
+        <!-- .3gp keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.3gp" Type="string" Value="3GPP Audio/Video"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.3gp" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9937"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.3gp\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.3gp\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.3gp\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".3gp" Type="string" Value="Frameway.3gp"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.3gp\OpenWithProgids" Name="Frameway.3gp" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".3gp" Type="string" Value=""/>
+        <!-- .ogv keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ogv" Type="string" Value="OGV File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ogv\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ogv\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.ogv\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".ogv" Type="string" Value="Frameway.ogv"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.ogv\OpenWithProgids" Name="Frameway.ogv" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".ogv" Type="string" Value=""/>
+        <!-- .m2v keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2v" Type="string" Value="Movie Clip"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2v" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\unregmp2.exe,-9902"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2v\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-733"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2v\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.m2v\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".m2v" Type="string" Value="Frameway.m2v"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.m2v\OpenWithProgids" Name="Frameway.m2v" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".m2v" Type="string" Value=""/>
+        <!-- .h265 keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.h265" Type="string" Value="H265 File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.h265\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.h265\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.h265\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".h265" Type="string" Value="Frameway.h265"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.h265\OpenWithProgids" Name="Frameway.h265" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".h265" Type="string" Value=""/>
+        <!-- .hevc keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.hevc" Type="string" Value="HEVC File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.hevc\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\wmploc.dll,-730"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.hevc\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.hevc\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".hevc" Type="string" Value="Frameway.hevc"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.hevc\OpenWithProgids" Name="Frameway.hevc" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".hevc" Type="string" Value=""/>
+        <!-- .jpg keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpg" Type="string" Value="JPEG Image"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpg" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\shell32.dll,-30596"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpg\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpg\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpg\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".jpg" Type="string" Value="Frameway.jpg"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.jpg\OpenWithProgids" Name="Frameway.jpg" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".jpg" Type="string" Value=""/>
+        <!-- .jpeg keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpeg" Type="string" Value="JPEG Image"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpeg" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\shell32.dll,-30596"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpeg\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpeg\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jpeg\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".jpeg" Type="string" Value="Frameway.jpeg"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.jpeg\OpenWithProgids" Name="Frameway.jpeg" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".jpeg" Type="string" Value=""/>
+        <!-- .png keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.png" Type="string" Value="PNG Image"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.png" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\shell32.dll,-30598"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.png\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-83"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.png\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.png\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".png" Type="string" Value="Frameway.png"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.png\OpenWithProgids" Name="Frameway.png" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".png" Type="string" Value=""/>
+        <!-- .bmp keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.bmp" Type="string" Value="Bitmap image"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.bmp\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.bmp\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.bmp\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".bmp" Type="string" Value="Frameway.bmp"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.bmp\OpenWithProgids" Name="Frameway.bmp" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".bmp" Type="string" Value=""/>
+        <!-- .webp keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webp" Type="string" Value="WEBP File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webp\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webp\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.webp\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".webp" Type="string" Value="Frameway.webp"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.webp\OpenWithProgids" Name="Frameway.webp" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".webp" Type="string" Value=""/>
+        <!-- .gif keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.gif" Type="string" Value="GIF Image"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.gif" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\shell32.dll,-30595"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.gif\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-71"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.gif\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.gif\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".gif" Type="string" Value="Frameway.gif"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.gif\OpenWithProgids" Name="Frameway.gif" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".gif" Type="string" Value=""/>
+        <!-- .tiff keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tiff" Type="string" Value="TIFF Image"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tiff" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\shell32.dll,-30599"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tiff\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-122"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tiff\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tiff\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".tiff" Type="string" Value="Frameway.tiff"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.tiff\OpenWithProgids" Name="Frameway.tiff" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".tiff" Type="string" Value=""/>
+        <!-- .tif keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tif" Type="string" Value="TIFF Image"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tif" Name="FriendlyTypeName" Type="expandable" Value="@%SystemRoot%\System32\shell32.dll,-30599"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tif\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-122"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tif\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.tif\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".tif" Type="string" Value="Frameway.tif"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.tif\OpenWithProgids" Name="Frameway.tif" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".tif" Type="string" Value=""/>
+        <!-- .avif keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avif" Type="string" Value="AVIF File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avif\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avif\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.avif\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".avif" Type="string" Value="Frameway.avif"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.avif\OpenWithProgids" Name="Frameway.avif" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".avif" Type="string" Value=""/>
+        <!-- .jxl keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jxl" Type="string" Value="JXL File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jxl\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jxl\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.jxl\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".jxl" Type="string" Value="Frameway.jxl"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.jxl\OpenWithProgids" Name="Frameway.jxl" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".jxl" Type="string" Value=""/>
+        <!-- .heic keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heic" Type="string" Value="HEIC File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heic\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heic\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heic\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".heic" Type="string" Value="Frameway.heic"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.heic\OpenWithProgids" Name="Frameway.heic" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".heic" Type="string" Value=""/>
+        <!-- .heif keeps Windows' own type name and icon; only the app that opens it changes -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heif" Type="string" Value="HEIF File"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heif\DefaultIcon" Type="expandable" Value="%SystemRoot%\System32\imageres.dll,-72"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heif\shell\open" Name="FriendlyAppName" Type="string" Value="Frameway"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Frameway.heif\shell\open\command" Type="string" Value="&quot;[INSTALLDIR]Frameway.exe&quot; &quot;%1&quot;"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Capabilities\FileAssociations" Name=".heif" Type="string" Value="Frameway.heif"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\.heif\OpenWithProgids" Name="Frameway.heif" Type="string" Value=""/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".heif" Type="string" Value=""/>
+      </Component>
+    </ComponentGroup>
+    <Feature Id="Complete" Title="Frameway" Level="1"><ComponentGroupRef Id="Player"/></Feature>
+  </Package>
+</Wix>

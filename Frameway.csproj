@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup>
+<PublishReadyToRun Condition="'$(RuntimeIdentifier)' == 'win-x64'">true</PublishReadyToRun><ApplicationIcon>Frameway.ico</ApplicationIcon><Product>Frameway</Product><Version>1.8.4</Version><Description>Frameway photo and video player</Description><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework>
+<UseWindowsForms>true</UseWindowsForms><UseWPF>true</UseWPF><ImplicitUsings>enable</ImplicitUsings>
+<Nullable>enable</Nullable><PlatformTarget>x64</PlatformTarget><ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+<DefaultItemExcludes>$(DefaultItemExcludes);Versions/**;Player/**;Samples/**;Portable/**;Release/**;.tools/**;.sdk/**;Setup/**</DefaultItemExcludes>
+</PropertyGroup>
+<ItemGroup><Using Include="System.IO"/></ItemGroup>
+<ItemGroup><None Update="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+</Project>
+

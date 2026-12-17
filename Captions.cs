@@ -56,6 +56,15 @@ partial class Viewer {
             Directory.CreateDirectory(CaptionDir);
             if(!File.Exists(ModelPath))await Download(ModelUrl,ModelPath,"Downloading speech model",token);
             bool made=false;
+#if FRAMEWAY_DEV
+            var log=Path.Combine(Media.Root,"caption-engine.log");
+            File.WriteAllText(log,$"{DateTimeOffset.Now:u} Starting GPU captions\n");
+            try{made=await OnGpu(file,srt,token);}
+            catch(OperationCanceledException){throw;}
+            catch(Exception ex){File.AppendAllText(log,ex.Message+"\n");}
+            bool usedGpu=made;
+            if(!made)File.AppendAllText(log,"GPU unavailable. Using FFmpeg CPU fallback.\n");
+#else
             if(Nvidia){
                 try{
                     if(!File.Exists(WhisperCli)){
@@ -69,10 +78,17 @@ partial class Viewer {
                 }catch(OperationCanceledException){throw;}
                 catch{made=false;}
             }
+#endif
             if(!made)made=await OnCpu(file,srt,token);
             if(!made||!File.Exists(srt)){Tell("Captions could not be made for this file");return;}
             prefs.Captions=true;Save();
-            if(FileNow==file){captioned=true;LoadCaptions();Tell("Captions ready");}
+            if(FileNow==file){captioned=true;LoadCaptions();
+#if FRAMEWAY_DEV
+                Tell(usedGpu?"Captions ready · GPU (Vulkan)":"Captions ready · CPU fallback");
+#else
+                Tell("Captions ready");
+#endif
+            }
             else Tell("Captions ready for "+Path.GetFileName(file));
         }catch(OperationCanceledException){Tell("Captions canceled");try{File.Delete(srt);}catch{}}
         catch(Exception ex){Tell("Captions failed: "+ex.Message);}
@@ -91,8 +107,15 @@ partial class Viewer {
                 token.ThrowIfCancellationRequested();
                 if(a.ExitCode!=0||!File.Exists(wav))return false; // e.g. a clip without sound
             }
+#if FRAMEWAY_DEV
+            var helper=Path.Combine(AppContext.BaseDirectory,"GpuCaptions","GpuCaptions.dll");
+            var info=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(helper)!};
+            foreach(var x in new[]{helper,ModelPath,wav,srt})info.ArgumentList.Add(x);
+            bool active=false;
+#else
             var info=new ProcessStartInfo(WhisperCli){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=WhisperDir};
             foreach(var x in new[]{"-m",ModelPath,"-f",wav,"-l","auto","-sns","-pp","-osrt","-of",srt[..^4],"-t",Math.Max(2,Environment.ProcessorCount/2).ToString()})info.ArgumentList.Add(x);
+#endif
             using var p=Process.Start(info)!;captionProcess=p;
             using var kill=token.Register(()=>{try{p.Kill(true);}catch{}});
             Status("Making captions…");
@@ -100,12 +123,27 @@ partial class Viewer {
             var output=p.StandardOutput.ReadToEndAsync();
             string? line;
             while((line=await p.StandardError.ReadLineAsync())!=null){
+#if FRAMEWAY_DEV
+                if(line.Contains("using Vulkan")&&line.Contains("backend")){
+                    active=true;Status("Making captions on GPU (Vulkan)…");
+                }
+                if(line.Contains("Vulkan")||line.Contains("ggml_vulkan")||line.Contains("Exception")||line.Contains("failed"))
+                    File.AppendAllText(Path.Combine(Media.Root,"caption-engine.log"),line+"\n");
+                var m=progress.Match(line);
+                if(m.Success&&active)Status($"Making captions on GPU {m.Groups[1].Value}%");
+#else
                 var m=progress.Match(line);
                 if(m.Success)Status($"Making captions {m.Groups[1].Value}%");
+#endif
             }
             await output;await p.WaitForExitAsync();
             token.ThrowIfCancellationRequested();
+#if FRAMEWAY_DEV
+            File.AppendAllText(Path.Combine(Media.Root,"caption-engine.log"),$"Exit {p.ExitCode}, GPU active: {active}\n");
+            return active&&p.ExitCode==0&&File.Exists(srt)&&new FileInfo(srt).Length>0;
+#else
             return p.ExitCode==0&&File.Exists(srt);
+#endif
         }finally{try{File.Delete(wav);}catch{}}
     }
 

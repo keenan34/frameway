@@ -1,5 +1,7 @@
 # Frameway
 
+For daily use on Windows, follow the [Frameway Dev setup guide](FRAMEWAY-DEV.md). This build opens without a terminal, supports Vulkan acceleration for Whisper captions, and registers separately in Windows Default Apps.
+
 A fast, good-looking Windows 11 player for photos and big camera footage. It plays 4K, 6K and 10-bit files smoothly with the GPU, lets you browse folders of clips, preview log footage with a LUT, and make AI captions entirely on your own PC.
 
 Built with .NET 8, the [mpv](https://mpv.io) engine, [FFmpeg](https://ffmpeg.org) and [whisper.cpp](https://github.com/ggml-org/whisper.cpp).

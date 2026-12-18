@@ -324,67 +324,28 @@ partial class Viewer:Form {
     // mpv takes a single LUT, so when both layers are on (or the look is below 100%) Frameway bakes them
     // into one: each grid point goes through the conversion, then the look is sampled there (trilinear)
     // and mixed in at the LUT strength. Two files alternate so mpv always sees a new path and reloads.
-    readonly Dictionary<string,(string key,int size,double[] min,double[] max,float[] rgb)?> cubes=[];
     int mixTurn;
-    (string key,int size,double[] min,double[] max,float[] rgb)? Cube(string path){
-        var key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;
-        if(!cubes.TryGetValue(path,out var c)||c?.key!=key&&c!=null)cubes[path]=c=ReadCube(path,key);
-        return c;
-    }
     string LutFile(){
         var look=LookLut;
         int pct=Math.Clamp(prefs.LutStrength,0,100);
         if(look==null)return Converting?Media.Vlog():"";
         if(!Converting&&pct>=100)return look;
         try{
-            if(Cube(look) is not {} l)return look; // a 1D LUT can't be mixed; use it as it is
-            var v=Converting?Cube(Media.Vlog()):null;
-            int n=v?.size??l.size,N=l.size;
+            if(Cube.Load(look) is not {} l)return look; // a 1D LUT can't be mixed; use it as it is
+            var v=Converting?Cube.Load(Media.Vlog()):null;
+            int n=v?.Size??l.Size;
             double s=pct/100d;
-            double[] min=v?.min??l.min,max=v?.max??l.max;
             var dir=Path.Combine(Media.Root,"LUT mix");Directory.CreateDirectory(dir);
             var file=Path.Combine(dir,$"mix-{mixTurn++%2}.cube");
-            var text=new System.Text.StringBuilder(n*n*n*28);
-            text.Append("LUT_3D_SIZE ").Append(n).Append('\n');
-            text.Append(FormattableString.Invariant($"DOMAIN_MIN {min[0]} {min[1]} {min[2]}\nDOMAIN_MAX {max[0]} {max[1]} {max[2]}\n"));
-            Span<double> from=stackalloc double[3],u=stackalloc double[3];
-            Span<int> lo=stackalloc int[3],hi=stackalloc int[3];
-            for(int i=0;i<n*n*n;i++){
-                int[] at=[i%n,i/n%n,i/(n*n)];
-                for(int ch=0;ch<3;ch++){
-                    from[ch]=v is {} c?c.rgb[i*3+ch]:min[ch]+(max[ch]-min[ch])*at[ch]/(n-1);
-                    double x=Math.Clamp((from[ch]-l.min[ch])/(l.max[ch]-l.min[ch])*(N-1),0,N-1);
-                    lo[ch]=(int)x;hi[ch]=Math.Min(lo[ch]+1,N-1);u[ch]=x-lo[ch];
-                }
-                for(int ch=0;ch<3;ch++){
-                    double sample=0;
-                    for(int corner=0;corner<8;corner++){
-                        int r=(corner&1)!=0?hi[0]:lo[0],g=(corner&2)!=0?hi[1]:lo[1],b=(corner&4)!=0?hi[2]:lo[2];
-                        double w=((corner&1)!=0?u[0]:1-u[0])*((corner&2)!=0?u[1]:1-u[1])*((corner&4)!=0?u[2]:1-u[2]);
-                        if(w>0)sample+=w*l.rgb[(r+g*N+b*N*N)*3+ch];
-                    }
-                    text.Append((from[ch]+s*(sample-from[ch])).ToString("0.######",CultureInfo.InvariantCulture)).Append(ch<2?' ':'\n');
-                }
-            }
-            File.WriteAllText(file,text.ToString());
+            Cube.Write(file,n,v?.Min??l.Min,v?.Max??l.Max,(r,g,b,o)=>{
+                Span<double> from=stackalloc double[3],graded=stackalloc double[3];
+                int i=r+g*n+b*n*n;
+                for(int ch=0;ch<3;ch++)from[ch]=v is {} c?c.Rgb[i*3+ch]:l.At(ch==0?r:ch==1?g:b,ch);
+                l.Sample(from[0],from[1],from[2],graded);
+                for(int ch=0;ch<3;ch++)o[ch]=from[ch]+s*(graded[ch]-from[ch]);
+            });
             return file;
         }catch{return look;}
-    }
-    // Reads a 3D .cube LUT (red changes fastest). 1D LUTs come back null and are used at full strength.
-    static (string,int,double[],double[],float[])? ReadCube(string path,string key){
-        int size=0;double[] min=[0,0,0],max=[1,1,1];var rgb=new List<float>();
-        foreach(var raw in File.ReadLines(path)){
-            var line=raw.Trim();
-            if(line==""||line[0]=='#'||line.StartsWith("TITLE"))continue;
-            var p=line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
-            if(p[0]=="LUT_1D_SIZE")return null;
-            if(p[0]=="LUT_3D_SIZE"){size=int.Parse(p[1],CultureInfo.InvariantCulture);continue;}
-            if(p[0]=="DOMAIN_MIN"){min=p[1..4].Select(v=>double.Parse(v,CultureInfo.InvariantCulture)).ToArray();continue;}
-            if(p[0]=="DOMAIN_MAX"){max=p[1..4].Select(v=>double.Parse(v,CultureInfo.InvariantCulture)).ToArray();continue;}
-            if(p.Length<3||char.IsLetter(p[0][0]))continue;
-            for(int i=0;i<3;i++)rgb.Add(float.Parse(p[i],CultureInfo.InvariantCulture));
-        }
-        return size>1&&rgb.Count==size*size*size*3?(key,size,min,max,rgb.ToArray()):null;
     }
     long nextMix;
     void Strength(int pct,bool final){

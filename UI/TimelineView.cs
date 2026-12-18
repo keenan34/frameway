@@ -68,15 +68,42 @@ sealed class TimelineView:FrameworkElement {
     static readonly Brush Shade=Freeze(new SolidColorBrush(Color.FromArgb(0x55,0,0,0)));
     static T Freeze<T>(T f) where T:Freezable{f.Freeze();return f;}
 
+    // The playhead is its own small layer that only slides (a transform), so playback doesn't redraw every
+    // clip, thumbnail and waveform 60 times a second; the timeline itself redraws only when it changes.
+    readonly DrawingVisual head=new();
+    readonly TranslateTransform headAt=new();
+    double headHeight=-1;
+    protected override int VisualChildrenCount=>1;
+    protected override Visual GetVisualChild(int index)=>head;
     public TimelineView(){
         ClipToBounds=true;Focusable=true;AllowDrop=true;
         Cursor=Cursors.Arrow;
+        head.Transform=headAt;
+        AddVisualChild(head);
+    }
+    void MoveHead(){
+        if(editor==null)return;
+        double bottom=LaneTop(editor.Project.Tracks.Count);
+        if(bottom!=headHeight){
+            headHeight=bottom;
+            using var dc=head.RenderOpen();
+            dc.DrawLine(Head,new Point(0.5,6),new Point(0.5,bottom));
+            var cap=new StreamGeometry();
+            using(var g=cap.Open()){g.BeginFigure(new Point(-5.5,0),true,true);g.LineTo(new Point(6.5,0),true,false);g.LineTo(new Point(6.5,6),true,false);g.LineTo(new Point(0.5,11),true,false);g.LineTo(new Point(-5.5,6),true,false);}
+            cap.Freeze();
+            dc.DrawGeometry(Brushes.White,null,cap);
+        }
+        headAt.X=Math.Round(X(editor.Playhead));
     }
     public void Attach(Editor e){
         editor=e;
         e.Changed+=what=>{
-            if(what=="playhead"&&e.Playhead*e.PxPerSec is var x&&(x<offset||x>offset+ActualWidth-40)&&!dragging)
-                Offset=Math.Max(0,x-ActualWidth*0.25); // keep the playhead in view while playing
+            if(what=="playhead"){
+                if(e.Playhead*e.PxPerSec is var x&&(x<offset||x>offset+ActualWidth-40)&&!dragging)
+                    Offset=Math.Max(0,x-ActualWidth*0.25); // keep the playhead in view while playing
+                MoveHead();
+                return;
+            }
             InvalidateVisual();
             if(what is "project" or "ui")ExtentChanged?.Invoke();
         };
@@ -116,14 +143,7 @@ sealed class TimelineView:FrameworkElement {
         double bottom=LaneTop(p.Tracks.Count);
         if(snapAt is {} sa)dc.DrawLine(Snap,new Point(X(sa),Ruler),new Point(X(sa),bottom));
         if(razorAt is {} ra&&editor.Tool=="razor")dc.DrawLine(Razor,new Point(ra,Ruler),new Point(ra,bottom));
-        double ph=Math.Round(X(editor.Playhead))+0.5;
-        if(ph>=-8&&ph<=ActualWidth+8){
-            dc.DrawLine(Head,new Point(ph,6),new Point(ph,bottom));
-            var cap=new StreamGeometry();
-            using(var g=cap.Open()){g.BeginFigure(new Point(ph-6,0),true,true);g.LineTo(new Point(ph+6,0),true,false);g.LineTo(new Point(ph+6,6),true,false);g.LineTo(new Point(ph,11),true,false);g.LineTo(new Point(ph-6,6),true,false);}
-            cap.Freeze();
-            dc.DrawGeometry(Brushes.White,null,cap);
-        }
+        MoveHead();
     }
     void DrawClip(DrawingContext dc,Clip c,Rect r,Track tr){
         bool selected=editor!.Selected.Contains(c.Id);

@@ -90,7 +90,7 @@ partial class Viewer {
         if(!photo){
             m.Separator().Header("Captions (AI, made on this PC)");
             if(captionCancel!=null)m.Item("Stop making captions",CancelCaptions);
-            else if(HasCaptions){m.Item("Show captions",Captions,prefs.Captions,keys:"C");m.Item("Remake captions",()=>MakeCaptions(true));}
+            else if(HasCaptions){m.Item("Show captions",Captions,prefs.Captions,keys:"C");m.Item("Edit this caption…",EditCaption);m.Item("Edit captions file…",EditCaptionFile);m.Item("Remake captions",()=>MakeCaptions(true));}
             else m.Item("Make captions",Captions,keys:"C");
             m.Item("Caption style…",()=>BeginInvoke(()=>CaptionMenu()));
         }

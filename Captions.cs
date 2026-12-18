@@ -52,15 +52,19 @@ partial class Viewer {
         try{if(captionProcess is {HasExited:false})captionProcess.Kill(true);}catch{}
     }
     // Called when a file finishes loading: bring back captions made earlier.
-    void LoadCaptions(){
+    // Captions from before the silence trimming get trimmed once, the first time they load.
+    async void LoadCaptions(){
         if(!HasCaptions)return;
-        mp.Cmd("sub-add",CaptionPath(FileNow),prefs.Captions?"select":"auto","AI captions");
+        var file=FileNow;var srt=CaptionPath(file);
+        try{await Tighten(file,srt);}catch{}
+        if(closing||FileNow!=file||!HasCaptions)return;
+        mp.Cmd("sub-add",srt,prefs.Captions?"select":"auto","AI captions");
         mp.Set("sub-visibility",prefs.Captions?"yes":"no");
     }
 
     async void MakeCaptions(bool again){
         var file=FileNow;var srt=CaptionPath(file);
-        if(again){try{File.Delete(srt);}catch{}if(FileNow==file)captioned=false;}
+        if(again){try{File.Delete(srt);File.Delete(TightMark(srt));}catch{}if(FileNow==file)captioned=false;}
         captionCancel=new CancellationTokenSource();var token=captionCancel.Token;
         try{
             Directory.CreateDirectory(CaptionDir);
@@ -244,7 +248,7 @@ partial class Viewer {
         if(index>=0&&!photo){
             m.Header("Captions (AI, made on this PC)");
             if(captionCancel!=null)m.Item("Stop making captions",CancelCaptions);
-            else if(HasCaptions){m.Toggle("Show captions",Captions,prefs.Captions);m.Item("Remake captions",()=>MakeCaptions(true));}
+            else if(HasCaptions){m.Toggle("Show captions",Captions,prefs.Captions);m.Item("Edit this caption…",EditCaption);m.Item("Edit captions file…",EditCaptionFile);m.Item("Remake captions",()=>MakeCaptions(true));}
             else m.Item("Make captions",Captions,keys:"C");
             m.Separator();
         }

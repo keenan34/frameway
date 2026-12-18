@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
 namespace Frameway.Edit;
@@ -13,7 +14,9 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
     const int Rate=48000;
     public WaveFormat WaveFormat{get;}=WaveFormat.CreateIeeeFloatWaveFormat(Rate,2);
     readonly Editor editor;
-    WaveOutEvent? output;
+    // WASAPI shared mode, the same Windows audio path the player (mpv) uses. The old waveOut path with
+    // floating-point samples came out mangled on some sound drivers even though the mix itself was clean.
+    WasapiOut? output;
     double origin;          // timeline time where the current run started
     double rate=1;          // shuttle rate (L: 1, 2, 4)
     long rendered;          // sample frames handed to the sound card since the run started
@@ -125,7 +128,7 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
             if(ready)break;
             Thread.Sleep(10);
         }
-        output=new WaveOutEvent{DesiredLatency=300,NumberOfBuffers=4};
+        output=new WasapiOut(AudioClientShareMode.Shared,true,150);
         output.Init(this);
         output.Play();
         // NAudio's playback thread mixes every buffer; keep it ahead of the video decoders.
@@ -141,7 +144,7 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
         var o=output;
         if(o==null)return origin;
         long bytes;try{bytes=o.GetPosition();}catch{bytes=0;}
-        return origin+bytes/(double)WaveFormat.AverageBytesPerSecond*rate;
+        return origin+bytes/(double)o.OutputWaveFormat.AverageBytesPerSecond*rate;
     }}
     // Picks up edits (gains, mutes, moved clips) without restarting; clips that changed are re-decoded.
     public void Sync(){

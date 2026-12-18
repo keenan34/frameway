@@ -110,6 +110,7 @@ public partial class EditorView:UserControl {
         MixerTab.Checked+=(_,_)=>{side="mixer";Panel();};
 
         autosave.Tick+=(_,_)=>{autosave.Stop();SaveProject();};
+        Pool.SizeChanged+=(_,_)=>PoolResized();
         PreviewKeyDown+=Keys;
         Loaded+=(_,_)=>{TimelineView.Accent=(Brush)FindResource("Accent");Refresh();};
     }
@@ -123,8 +124,8 @@ public partial class EditorView:UserControl {
         if(file!=null)file=Path.GetFullPath(file);
         var pool=folder.Select(Path.GetFullPath).Where(MediaInfo.Usable).Distinct(StringComparer.OrdinalIgnoreCase).Take(400).ToList();
         if(file!=null&&!pool.Contains(file,StringComparer.OrdinalIgnoreCase))pool.Insert(0,file);
-        Pool.Children.Clear();thumbTargets.Clear();
-        foreach(var p in pool)Pool.Children.Add(Tile(p));
+        poolFiles.Clear();poolFiles.AddRange(pool);
+        BuildPool();
         var name=file!=null?Path.GetFileNameWithoutExtension(file):"Untitled Sequence";
         // Editing the same clip again picks up its project where you left it.
         if(file!=null&&Resume(name,file)){Refresh();Focus();return;}
@@ -171,23 +172,64 @@ public partial class EditorView:UserControl {
         using var d=new System.Windows.Forms.OpenFileDialog{Multiselect=true,
             Filter="Video, photos and sound|"+string.Join(";",(Media.Photos+" .mov .mp4 .mkv .avi .webm .m4v .mts .m2ts .wmv .mxf .mpg .mpeg "+string.Join(' ',MediaInfo.AudioTypes)).Split(' ').Select(x=>"*"+x))+"|All files|*.*"};
         if(Ask?.Invoke(d)!=true)return;
-        foreach(var f in d.FileNames)if(!Pool.Children.OfType<FrameworkElement>().Any(t=>Equals(t.Tag,f)))Pool.Children.Insert(0,Tile(f));
+        foreach(var f in d.FileNames)if(!poolFiles.Contains(f,StringComparer.OrdinalIgnoreCase))poolFiles.Add(f);
+        BuildPool();
     }
-    // A media tile: picture (or a sound glyph), name; drag it to the timeline or double-click to add at the playhead.
-    FrameworkElement Tile(string path){
-        bool sound=MediaInfo.Audio(path);
-        var image=new Border{Height=58,CornerRadius=new CornerRadius(4),Background=new SolidColorBrush(Color.FromRgb(0x33,0x33,0x33))};
-        var glyph=new TextBlock{Text=sound?"\uE8D6":Media.Photo(path)?"\uE91B":"\uE714",FontSize=16,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        glyph.SetResourceReference(TextBlock.FontFamilyProperty,"FontIcons");glyph.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
-        image.Child=glyph;
-        if(!sound){
-            if(Thumb?.Invoke(path) is {} art)Show(art);else WantThumb?.Invoke(path);
+    // Media pool: Videos, Photos and Sound, each a grid of equal tiles (two columns at least, more as
+    // the panel widens; drag its edge to resize). A tile is a 16:9 picture, a badge on videos, the name.
+    readonly List<string> poolFiles=[];
+    readonly List<UniformGrid> poolGrids=[];
+    const double TileMin=124;
+    void BuildPool(){
+        Pool.Children.Clear();poolGrids.Clear();thumbTargets.Clear();
+        var groups=new[]{
+            ("Videos",poolFiles.Where(f=>!Media.Photo(f)&&!MediaInfo.Audio(f))),
+            ("Photos",poolFiles.Where(Media.Photo)),
+            ("Sound",poolFiles.Where(MediaInfo.Audio))};
+        foreach(var (title,files) in groups){
+            var list=files.OrderBy(f=>Path.GetFileName(f),StringComparer.OrdinalIgnoreCase).ToList();
+            if(list.Count==0)continue;
+            var head=new DockPanel{Margin=new Thickness(2,Pool.Children.Count==0?2:14,2,8)};
+            var count=Label(list.Count.ToString(),11,"TextTertiary");DockPanel.SetDock(count,Dock.Right);
+            head.Children.Add(count);head.Children.Add(Label(title.ToUpperInvariant(),11,"TextTertiary",true));
+            Pool.Children.Add(head);
+            var grid=new UniformGrid{Columns=PoolColumns()};
+            foreach(var f in list)grid.Children.Add(Tile(f));
+            poolGrids.Add(grid);Pool.Children.Add(grid);
         }
-        void Show(ImageSource art)=>image.Background=new ImageBrush(art){Stretch=Stretch.UniformToFill};
-        var name=new TextBlock{Text=Path.GetFileName(path),FontSize=11,Margin=new Thickness(1,4,1,0),TextTrimming=TextTrimming.CharacterEllipsis};
-        name.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");name.SetResourceReference(TextBlock.FontFamilyProperty,"FontText");
-        var tile=new StackPanel{Width=102,Margin=new Thickness(0,0,6,10),Tag=path,Background=Brushes.Transparent,Cursor=Cursors.Hand};
-        tile.Children.Add(image);tile.Children.Add(name);
+        if(poolFiles.Count==0){var e=Label("Import files with + above, or drag them in from File Explorer.",12,"TextTertiary");e.Margin=new Thickness(2,8,2,0);Pool.Children.Add(e);}
+    }
+    int PoolColumns()=>Math.Max(2,(int)((Pool.ActualWidth>0?Pool.ActualWidth:240)/TileMin));
+    void PoolResized(){
+        int c=PoolColumns();
+        foreach(var g in poolGrids)if(g.Columns!=c)g.Columns=c;
+    }
+    FrameworkElement Tile(string path){
+        bool sound=MediaInfo.Audio(path),photo=Media.Photo(path);
+        var picture=new Border{CornerRadius=new CornerRadius(6),Background=new SolidColorBrush(Color.FromRgb(0x33,0x33,0x33)),ClipToBounds=true};
+        var glyph=new TextBlock{Text=sound?"\uE8D6":photo?"\uE91B":"\uE714",FontSize=18,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        glyph.SetResourceReference(TextBlock.FontFamilyProperty,"FontIcons");glyph.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
+        var layers=new Grid();layers.Children.Add(glyph);
+        if(!sound&&!photo){
+            var badge=new Border{HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(5),Width=20,Height=14,CornerRadius=new CornerRadius(3)};
+            badge.SetResourceReference(Border.BackgroundProperty,"Badge");
+            var play=new TextBlock{Text="\uE768",FontSize=8,Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            play.SetResourceReference(TextBlock.FontFamilyProperty,"FontIcons");
+            badge.Child=play;layers.Children.Add(badge);
+        }
+        picture.Child=layers;
+        void Show(ImageSource art){picture.Background=new ImageBrush(art){Stretch=Stretch.UniformToFill};glyph.Visibility=Visibility.Collapsed;}
+        if(!sound){if(Thumb?.Invoke(path) is {} art)Show(art);else WantThumb?.Invoke(path);}
+        var ring=new Border{CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(2),BorderBrush=Brushes.Transparent,Margin=new Thickness(-3)};
+        var frame=new Grid();frame.Children.Add(ring);frame.Children.Add(picture);
+        var name=Label(Path.GetFileName(path),11.5,"TextSecondary");
+        name.TextWrapping=TextWrapping.NoWrap;name.TextTrimming=TextTrimming.CharacterEllipsis;name.Margin=new Thickness(1,5,1,0);
+        var tile=new StackPanel{Margin=new Thickness(4,0,4,12),Tag=path,Background=Brushes.Transparent,Cursor=Cursors.Hand};
+        tile.Children.Add(frame);tile.Children.Add(name);
+        // Keep the picture 16:9 at any tile width.
+        tile.SizeChanged+=(_,e)=>picture.Height=Math.Max(30,e.NewSize.Width*9/16);
+        tile.MouseEnter+=(_,_)=>{ring.BorderBrush=new SolidColorBrush(Color.FromArgb(0x40,255,255,255));name.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");};
+        tile.MouseLeave+=(_,_)=>{ring.BorderBrush=Brushes.Transparent;name.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");};
         Hint.SetText(tile,Path.GetFileName(path)+"\nDrag to the timeline, or double-click to add it at the playhead");
         Point? down=null;
         tile.MouseLeftButtonDown+=(_,e)=>{
@@ -217,7 +259,8 @@ public partial class EditorView:UserControl {
     void Changed(string what){
         switch(what){
             case "project":Refresh();Dirty();break;
-            case "tracks":Headers_();Dirty();if(side=="mixer")Panel();break;
+            // Not while a fader is being dragged: rebuilding would swap it out from under the mouse.
+            case "tracks":Headers_();Dirty();if(side=="mixer"&&!dragging)Panel();break;
             case "selection":Panel();break;
             case "history":UndoButton.IsEnabled=Editor.CanUndo;RedoButton.IsEnabled=Editor.CanRedo;break;
             case "ui":SelectTool.IsChecked=Editor.Tool=="select";RazorTool.IsChecked=Editor.Tool=="razor";SnapTool.IsChecked=Editor.Snap;
@@ -352,7 +395,54 @@ public partial class EditorView:UserControl {
             m.Separator().Header("Open");
             foreach(var f in saved)m.Item(Path.GetFileNameWithoutExtension(f.Name),()=>Open(f.FullName),Path.GetFileNameWithoutExtension(f.Name)==Editor.Project.Name);
         }
+        m.Separator();
+        m.Item("All projects…",ShowProjects);
         m.Open(ProjectButton,()=>{});
+    }
+    // Every saved project, newest first: open one, or delete it (click Delete, then Confirm).
+    void ShowProjects(){
+        Playback.Pause();
+        ExportCard.Children.Clear();
+        var title=Label("Projects",20,"TextPrimary",true);title.SetResourceReference(TextBlock.FontFamilyProperty,"FontDisplay");
+        ExportCard.Children.Add(title);
+        var files=Directory.Exists(Projects)?new DirectoryInfo(Projects).GetFiles("*.json").OrderByDescending(f=>f.LastWriteTime).ToList():[];
+        var sub=Label(files.Count==0?"No saved projects yet. Projects save themselves as you edit.":files.Count==1?"1 project":$"{files.Count} projects",12,"TextTertiary");
+        sub.Margin=new Thickness(0,2,0,12);ExportCard.Children.Add(sub);
+        var list=new StackPanel();
+        foreach(var f in files){
+            var name=Path.GetFileNameWithoutExtension(f.Name);
+            int clips=0;try{clips=Editor.Parse(File.ReadAllText(f.FullName))?.Clips.Count??0;}catch{}
+            var row=new Grid{Margin=new Thickness(0,0,0,6),Background=Brushes.Transparent};
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            var text=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
+            var n=Label(name+(name==Editor.Project.Name?"  (open)":""),13,"TextPrimary");n.TextWrapping=TextWrapping.NoWrap;n.TextTrimming=TextTrimming.CharacterEllipsis;
+            text.Children.Add(n);
+            text.Children.Add(Label($"{f.LastWriteTime:MMM d, h:mm tt}  ·  {clips} clip{(clips==1?"":"s")}",11,"TextTertiary"));
+            row.Children.Add(text);
+            var buttons=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            var open=new Button{Content="Open",Height=28,Padding=new Thickness(12,0,12,0),Margin=new Thickness(8,0,6,0)};open.SetResourceReference(StyleProperty,"Standard");
+            var delete=new Button{Content="Delete",Height=28,Padding=new Thickness(12,0,12,0)};delete.SetResourceReference(StyleProperty,"Standard");
+            open.Click+=(_,_)=>{HideExport();if(name!=Editor.Project.Name)Open(f.FullName);};
+            bool armed=false;
+            delete.Click+=(_,_)=>{
+                if(!armed){armed=true;delete.Content="Confirm";delete.SetResourceReference(StyleProperty,"AccentButton");return;}
+                try{File.Delete(f.FullName);}catch(Exception ex){Note("Can't delete: "+ex.Message);return;}
+                // Deleting the open project leaves an empty one, so autosave doesn't bring it back.
+                if(name==Editor.Project.Name){Editor.Reset();Editor.Project.Name=Unique("Untitled Sequence");Refresh();}
+                Note("Deleted "+name);
+                ShowProjects();
+            };
+            delete.MouseLeave+=(_,_)=>{if(armed){armed=false;delete.Content="Delete";delete.SetResourceReference(StyleProperty,"Standard");}};
+            buttons.Children.Add(open);buttons.Children.Add(delete);
+            Grid.SetColumn(buttons,1);row.Children.Add(buttons);
+            list.Children.Add(row);
+        }
+        ExportCard.Children.Add(new ScrollViewer{Content=list,MaxHeight=420,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false});
+        var close=new Button{Content="Close",Height=32,MinWidth=96,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,14,0,0)};
+        close.SetResourceReference(StyleProperty,"Standard");close.Click+=(_,_)=>HideExport();
+        ExportCard.Children.Add(close);
+        ExportLayer.Visibility=Visibility.Visible;
     }
     void Open(string file){
         try{

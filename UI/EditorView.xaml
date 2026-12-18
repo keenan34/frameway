@@ -147,7 +147,7 @@
         <!-- Upper workspace: media | monitor | inspector -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="232" MinWidth="160"/>
+                <ColumnDefinition x:Name="PoolColumn" Width="260" MinWidth="200" MaxWidth="640"/>
                 <ColumnDefinition Width="8"/>
                 <ColumnDefinition Width="*" MinWidth="320"/>
                 <ColumnDefinition Width="8"/>
@@ -166,10 +166,14 @@
                         </StackPanel>
                     </Grid>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <WrapPanel x:Name="Pool" Margin="8,0,4,8"/>
+                        <StackPanel x:Name="Pool" Margin="10,0,10,10"/>
                     </ScrollViewer>
                 </Grid>
             </Border>
+
+            <!-- Drag to make Media wider or narrower -->
+            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeWE" ResizeDirection="Columns" Focusable="False"
+                          ui:Hint.Text="Drag to resize Media"/>
 
             <!-- Program monitor and transport -->
             <Border Grid.Column="2" Style="{StaticResource Card}" ClipToBounds="True">

@@ -13,5 +13,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Frameway.csproj"/>
+    <None Include="..\deps\ffmpeg.exe" Condition="Exists('..\deps\ffmpeg.exe')" CopyToOutputDirectory="PreserveNewest" Link="ffmpeg.exe"/>
   </ItemGroup>
 </Project>

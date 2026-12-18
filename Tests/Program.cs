@@ -27,6 +27,8 @@ static class Tests {
     static int Main(){
         GradeMatchesCutLite();
         ProjectOperations();
+        ExportMatchesCutLite();
+        MediaAndRealExport();
         Console.WriteLine(failed==0?"\nAll checks passed.":$"\n{failed} check(s) failed.");
         return failed;
     }
@@ -67,6 +69,114 @@ static class Tests {
             }
             Check($"color {cases[c].p} {cases[c].name}",worst<1e-9,$"max diff {worst:0.###e+0}");
         }
+    }
+
+    // Export: the same projects through CutLite's buildExportArgs and Frameway's port give the same FFmpeg
+    // arguments. LUT file names differ by design (each app caches its own tables), so they are masked.
+    static readonly string[] ExportFixtures=[
+        // CutLite's own test project (tests/exporter.test.js).
+        """
+        {"width":1280,"height":720,"fps":30,"masterVolumeDb":-1.5,"masterMuted":false,
+         "tracks":[{"id":"V2","name":"V2","type":"video","visible":true},{"id":"V1","name":"V1","type":"video","visible":true},
+          {"id":"A1","name":"A1","type":"audio","muted":false,"solo":false,"volumeDb":-3,"pan":-0.5},
+          {"id":"A2","name":"A2","type":"audio","muted":true,"solo":false,"volumeDb":0,"pan":0}],
+         "clips":[
+          {"id":"c1","trackId":"V1","type":"video","mediaId":"m1","start":0,"duration":3,"sourceIn":1,"speed":1.5,"opacity":0.9,"scale":1.1,"posX":5,"posY":-5,
+           "crop":{"top":5,"right":0,"bottom":5,"left":0},"fadeIn":0.4,"fadeOut":0.4},
+          {"id":"t1","trackId":"V2","type":"title","start":0.5,"duration":2,"opacity":1,"posX":0,"posY":20,
+           "text":{"content":"Hello: World","fontFamily":"Segoe UI","fontSize":48,"color":"#ffffff","bgEnabled":true,"bgColor":"#000000","bgOpacity":0.6}},
+          {"id":"a1","trackId":"A1","type":"audio","mediaId":"m1","start":0,"duration":3,"sourceIn":1,"speed":1.5,"gainDb":2,"fadeIn":0.3,"fadeOut":0.3,"muted":false},
+          {"id":"a2","trackId":"A2","type":"audio","mediaId":"m1","start":0,"duration":3,"sourceIn":0,"speed":1,"gainDb":0,"muted":false}],
+         "media":[{"id":"m1","path":"C:/video1.mp4","kind":"video","hasVideo":true,"hasAudio":true,"duration":10}]}
+        """,
+        // Two music tracks mixed, a still photo, a graded V-Log clip on V2 and 0.25x slow motion.
+        """
+        {"width":3840,"height":2160,"fps":59.94,"masterVolumeDb":0,"masterMuted":false,
+         "tracks":[{"id":"V2","name":"V2","type":"video","visible":true},{"id":"V1","name":"V1","type":"video","visible":true},
+          {"id":"A1","name":"A1","type":"audio","muted":false,"solo":false,"volumeDb":0,"pan":0},
+          {"id":"A2","name":"A2","type":"audio","muted":false,"solo":false,"volumeDb":-6,"pan":0.25}],
+         "clips":[
+          {"id":"v1","trackId":"V1","type":"video","mediaId":"m1","start":0,"duration":8,"sourceIn":2,"speed":0.25,"opacity":1,"scale":1,"posX":0,"posY":0},
+          {"id":"p1","trackId":"V1","type":"image","mediaId":"m2","start":8,"duration":5,"sourceIn":0,"speed":1,"opacity":1,"scale":1,"posX":0,"posY":0,"fadeOut":1},
+          {"id":"v2","trackId":"V2","type":"video","mediaId":"m1","start":2,"duration":4,"sourceIn":10,"speed":1,"opacity":0.5,"scale":0.4,"posX":30,"posY":-25,
+           "conversion":"vlog709","grade":{"exposure":-0.5,"saturation":15}},
+          {"id":"a1","trackId":"A1","type":"audio","mediaId":"m1","start":0,"duration":8,"sourceIn":2,"speed":0.25,"gainDb":-60,"muted":false},
+          {"id":"s1","trackId":"A2","type":"audio","mediaId":"m3","start":0.75,"duration":12.25,"sourceIn":171.36,"speed":1,"gainDb":1.5,"fadeIn":2,"fadeOut":3,"muted":false}],
+         "media":[{"id":"m1","path":"D:/Footage/P1033667.MOV","kind":"video","hasVideo":true,"hasAudio":true,"duration":60},
+          {"id":"m2","path":"D:/Photos/still.jpg","kind":"image","hasVideo":true,"hasAudio":false,"duration":5},
+          {"id":"m3","path":"D:/Music/song.wav","kind":"audio","hasVideo":false,"hasAudio":true,"duration":261.797}]}
+        """];
+    static string Mask(string s)=>System.Text.RegularExpressions.Regex.Replace(s,@"lut3d=file=[^:,\]]+","lut3d=file=LUT");
+    static void ExportMatchesCutLite(){
+        var options=new ExportOptions{Width=0,Height=0,Fps=0,Crf=20,Preset="veryfast",OutputPath="out.mp4"};
+        for(int i=0;i<ExportFixtures.Length;i++){
+            var json=ExportFixtures[i];
+            var output=Node($$"""
+                const {buildExportArgs}=require('./lib/ffmpeg-exporter.js');
+                const project={{json}};
+                const media=new Map(project.media.map(m=>[m.id,m]));
+                const r=buildExportArgs(project,media,{crf:20,preset:'veryfast',outputPath:'out.mp4'});
+                console.log(JSON.stringify(r.args));
+                """);
+            if(output==null){Check($"export {i+1} matches CutLite",false,"Node or CutLite not found");continue;}
+            var want=JsonSerializer.Deserialize<string[]>(output)!.Select(Mask).ToArray();
+            var got=Exporter.Build(Editor.Parse(json)!,options).args.Select(Mask).ToArray();
+            int first=Enumerable.Range(0,Math.Min(want.Length,got.Length)).FirstOrDefault(k=>want[k]!=got[k],-1);
+            bool same=want.Length==got.Length&&first<0;
+            string detail=same?$"{got.Length} arguments":first>=0?$"arg {first}:\n  CutLite:  {want[first]}\n  Frameway: {got[first]}":$"{want.Length} vs {got.Length} arguments";
+            Check($"export {i+1} matches CutLite",same,detail);
+        }
+        Check("atempo chain 0.25x",string.Join(",",Exporter.AtempoChain(0.25))=="atempo=0.5,atempo=0.5000");
+    }
+
+    // Synthetic media only (test pattern, tone, still): probe, waveform, then a real export of a small edit.
+    static string Ffmpeg=>Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
+    static bool Make(params string[] args){
+        var info=new ProcessStartInfo(Ffmpeg){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true};
+        foreach(var a in new[]{"-y","-hide_banner","-loglevel","error"}.Concat(args))info.ArgumentList.Add(a);
+        using var p=Process.Start(info)!;p.StandardError.ReadToEnd();p.WaitForExit();
+        return p.ExitCode==0;
+    }
+    static void MediaAndRealExport(){
+        if(!File.Exists(Ffmpeg)){Check("media tests",false,"deps\\ffmpeg.exe missing; run build.ps1 once");return;}
+        var dir=Path.Combine(Path.GetTempPath(),"frameway-tests");Directory.CreateDirectory(dir);
+        string clip=Path.Combine(dir,"pattern.mp4"),tone=Path.Combine(dir,"tone.wav"),still=Path.Combine(dir,"still.png");
+        Make("-f","lavfi","-i","testsrc2=s=1280x720:r=30:d=4","-f","lavfi","-i","sine=f=440:d=4","-c:v","libx264","-pix_fmt","yuv420p","-c:a","aac","-shortest",clip);
+        Make("-f","lavfi","-i","sine=f=220:d=6:sample_rate=48000",tone);
+        Make("-f","lavfi","-i","testsrc=s=640x480:d=1","-frames:v","1",still);
+        var v=MediaInfo.Probe(clip);var a=MediaInfo.Probe(tone);var s=MediaInfo.Probe(still);
+        Check("probe video",v is {Kind:"video",HasVideo:true,HasAudio:true,Width:1280,Height:720}&&Math.Abs(v.Duration-4)<0.1&&Math.Abs(v.Fps-30)<0.01,
+            v==null?"null":$"{v.Kind} {v.Width}x{v.Height} {v.Fps} fps {v.Duration}s audio={v.HasAudio} {v.VideoCodec}");
+        Check("probe audio",a is {Kind:"audio",HasVideo:false,HasAudio:true}&&Math.Abs(a.Duration-6)<0.1,a==null?"null":$"{a.Kind} {a.Duration}s");
+        Check("probe still",s is {Kind:"image",HasVideo:true,HasAudio:false,Width:640,Height:480,Duration:5},s==null?"null":$"{s.Kind} {s.Width}x{s.Height} {s.Duration}s");
+        if(a!=null){
+            var peaks=MediaInfo.Peaks(a).Result;
+            Check("waveform has 40 peaks a second at the tone's level (1/8)",peaks!=null&&Math.Abs(peaks.Length-240)<=1&&Math.Abs(peaks.Max()-0.125)<0.01,peaks==null?"null":$"{peaks.Length} peaks, max {peaks.Max()}");
+        }
+        if(v==null||a==null||s==null)return;
+        // Clip, cut at 2 s with the second half's sound removed, a title, the still with a fade, the tone on A2.
+        var e=new Editor();
+        e.SetResolution(1280,720,30);
+        e.AddToTimeline(v,"V1",0);
+        e.SetPlayhead(2);e.Select([]);e.SplitAtPlayhead();
+        var tail=e.Project.Clips.First(c=>c.Type=="audio"&&c.Start==2);
+        e.Select([tail.Id],false);e.DeleteSelected();
+        var photo=e.AddToTimeline(s,"V1",4)[0];
+        e.Update(photo.Id,c=>{c.Duration=2;c.FadeOut=1;});
+        e.AddTitle(1);
+        var music=e.AddToTimeline(a,"A2",0.5)[0];
+        e.Update(music.Id,c=>{c.FadeIn=1;c.GainDb=-6;});
+        var first=e.Project.Clips.First(c=>c.Type=="video"&&c.Start==0);
+        e.Update(first.Id,c=>c.Conversion="vlog709");
+        var output=Path.Combine(dir,"export.mp4");
+        int last=-1;
+        var error=Exporter.Run(e.Project,new ExportOptions{OutputPath=output,Crf=23,Preset="veryfast"},p=>last=p,default).Result;
+        Check("export runs",error==null&&File.Exists(output)&&last==100,error??$"progress {last}");
+        var r=error==null?MediaInfo.Probe(output):null;
+        Check("export is 6.5 s 1280x720 with sound",r is {HasVideo:true,HasAudio:true,Width:1280,Height:720}&&Math.Abs(r.Duration-6.5)<0.1,
+            r==null?"null":$"{r.Width}x{r.Height} {r.Duration}s audio={r.HasAudio}");
+        Make("-ss","1.5","-i",output,"-frames:v","1",Path.Combine(dir,"export-1.5s.png"));
+        Console.WriteLine($"      frame for a look: {Path.Combine(dir,"export-1.5s.png")}");
     }
 
     static void ProjectOperations(){

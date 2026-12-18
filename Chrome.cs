@@ -394,6 +394,8 @@ partial class Viewer {
             case "speed":SpeedMenu(at);break;
             case "prev":Step(-1);break;
             case "back":Frame(false);break;
+            case "back5":Seek(time-5);break;
+            case "fwd5":Seek(time+5);break;
             case "play":Toggle();break;
             case "fwd":Frame(true);break;
             case "next":Step(1);break;

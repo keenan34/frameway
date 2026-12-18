@@ -92,6 +92,8 @@ public partial class EditorView:UserControl {
         EndButton.Click+=(_,_)=>{Playback.Pause();Editor.SetPlayhead(Editor.TotalDuration);};
         BackFrame.Click+=(_,_)=>Playback.Step(-1);
         NextFrame.Click+=(_,_)=>Playback.Step(1);
+        Back5.Click+=(_,_)=>Editor.SetPlayhead(Math.Max(0,Editor.Playhead-5));
+        Fwd5.Click+=(_,_)=>Editor.SetPlayhead(Math.Min(Editor.TotalDuration,Editor.Playhead+5));
         PlayButton.Click+=(_,_)=>Playback.Toggle();
         LoopButton.Click+=(_,_)=>{Playback.Loop=!Playback.Loop;LoopButton.IsOn=Playback.Loop;};
         Position.Moved+=(f,_)=>{Playback.Pause();Editor.SetPlayhead(f*Editor.TotalDuration);};
@@ -345,6 +347,7 @@ public partial class EditorView:UserControl {
             case Key.K:Playback.Pause();break;
             case Key.L when ctrl:Editor.Unlink();break;
             case Key.L:Playback.ShuttleForward();break;
+            case Key.J:Editor.SetPlayhead(Math.Max(0,Editor.Playhead-5));break;
             case Key.OemComma:Playback.Step(-1);break;
             case Key.OemPeriod:Playback.Step(1);break;
             case Key.Home:Playback.Pause();Editor.SetPlayhead(0);break;

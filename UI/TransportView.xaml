@@ -70,9 +70,21 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <ui:IconButton Tag="prev" Click="Act" Content="&#xE892;" ui:Hint.Text="Previous item  (Left)"/>
-                <ui:IconButton Tag="back" Click="Act" Content="&#xE76B;" Margin="4,0,0,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Previous frame  (,)"/>
+                <ui:IconButton Tag="back5" Click="Act" Margin="4,0,0,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Back 5 seconds  (J)">
+                    <Grid>
+                        <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FontIcons}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"><TextBlock.RenderTransform><ScaleTransform ScaleX="-1"/></TextBlock.RenderTransform></TextBlock>
+                        <TextBlock Text="5" FontFamily="{StaticResource FontSmall}" FontSize="8.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0"/>
+                    </Grid>
+                </ui:IconButton>
+                <ui:IconButton Tag="back" Click="Act" Content="&#xE76B;" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Previous frame  (,)"/>
                 <ui:IconButton Tag="play" Click="Act" Content="{Binding PlayGlyph}" Style="{StaticResource Play}" Margin="10,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="{Binding PlayHint}"/>
-                <ui:IconButton Tag="fwd" Click="Act" Content="&#xE76C;" Margin="0,0,4,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Next frame  (.)"/>
+                <ui:IconButton Tag="fwd" Click="Act" Content="&#xE76C;" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Next frame  (.)"/>
+                <ui:IconButton Tag="fwd5" Click="Act" Margin="0,0,4,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Forward 5 seconds  (L)">
+                    <Grid>
+                        <TextBlock Text="&#xE72C;" FontFamily="{StaticResource FontIcons}" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="5" FontFamily="{StaticResource FontSmall}" FontSize="8.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,0,0"/>
+                    </Grid>
+                </ui:IconButton>
                 <ui:IconButton Tag="next" Click="Act" Content="&#xE893;" ui:Hint.Text="Next item  (Right)"/>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">

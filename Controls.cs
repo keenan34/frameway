@@ -56,11 +56,12 @@ partial class Viewer {
         if(index<0)return;
         var m=new Flyout().Header("Color");
         m.Item("Original colors",()=>SetLook(false),!lut);
-        m.Item("V-Log to Rec.709",()=>{prefs.Lut="";SetLook(true);},lut&&prefs.Lut=="");
-        if(File.Exists(prefs.Lut))m.Item(Path.GetFileNameWithoutExtension(prefs.Lut),()=>SetLook(true),lut);
+        m.Item("V-Log to Rec.709",()=>{prefs.Lut="";SetLook(true);},lut&&!File.Exists(prefs.Lut));
+        foreach(var cube in prefs.Luts.Where(File.Exists).ToArray())
+            m.Item(Path.GetFileNameWithoutExtension(cube),()=>UseLut(cube),lut&&cube.Equals(prefs.Lut,StringComparison.OrdinalIgnoreCase));
         m.Item("Load .cube LUT…",()=>{
             using var d=new OpenFileDialog{Filter="3D LUT|*.cube"};
-            if(d.ShowDialog(this)==DialogResult.OK){prefs.Lut=d.FileName;SetLook(true);}
+            if(d.ShowDialog(this)==DialogResult.OK)UseLut(d.FileName);
         });
         m.Item("Compare with original",()=>SetLook(!lut),keys:"B");
         m.Item("Exposure, contrast and saturation…",ToggleAdjust,adjusting,keys:"A");

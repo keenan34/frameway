@@ -32,6 +32,8 @@ partial class Viewer {
         ui.Browse=d=>Browse(d);
         ui.WantFolder=FillCover;
         ui.PickBrowsed=PlayBrowsed;
+        ui.TileWidth=prefs.TileWidth;
+        ui.TileSized=(w,final)=>{prefs.TileWidth=w;if(final)Save();};
         ui.Open=p=>Open(p);
         ui.Seek=Scrub;
         ui.Volume=f=>Volume((int)Math.Round(f*Media.MaxVolume));
@@ -190,6 +192,29 @@ partial class Viewer {
     string? browseDir;
     string[] browseFiles=[];
     int browseSeq;
+    // Type filter: "" for everything, "video", "photo", or one extension such as ".mov". It stays while you
+    // move between folders (and narrows the playlist too), and resets when Frameway restarts.
+    string browseFilter="";
+    (string ext,int count)[] browseKinds=[];
+    bool Shows(string file)=>browseFilter switch{"" =>true,"video"=>!Media.Photo(file),"photo"=>Media.Photo(file),
+        _=>Path.GetExtension(file).Equals(browseFilter,StringComparison.OrdinalIgnoreCase)};
+    string FilterName=>browseFilter switch{"" =>"All types","video"=>"Videos","photo"=>"Photos",_=>browseFilter.TrimStart('.').ToUpperInvariant()};
+    void FilterMenu(System.Windows.UIElement? at){
+        if(browseDir==null)return;
+        int photos=browseKinds.Where(k=>Media.Photo(k.ext)).Sum(k=>k.count),videos=browseKinds.Sum(k=>k.count)-photos;
+        var m=new Flyout().Header("Show");
+        m.Item("All types",()=>Filter(""),browseFilter=="");
+        m.Item($"Videos  ({videos})",()=>Filter("video"),browseFilter=="video");
+        m.Item($"Photos  ({photos})",()=>Filter("photo"),browseFilter=="photo");
+        var kinds=browseKinds.ToList();
+        if(browseFilter.StartsWith('.')&&!kinds.Any(k=>k.ext==browseFilter))kinds.Add((browseFilter,0));
+        if(kinds.Count>1||browseFilter.StartsWith('.')){
+            m.Separator().Header("File type");
+            foreach(var (ext,count) in kinds)m.Item($"{ext.TrimStart('.').ToUpperInvariant()}  ({count})",()=>Filter(ext),browseFilter==ext);
+        }
+        ShowMenu(m,at);
+    }
+    void Filter(string to){browseFilter=to;Browse(browseDir);}
     readonly Dictionary<string,List<(FolderCard card,int slot)>> covers=new(StringComparer.OrdinalIgnoreCase);
     static string DriveName(string root){
         try{
@@ -219,10 +244,15 @@ partial class Viewer {
         ui.CanUp=dir!=null;
         ui.BackHint=index>=0?"Back to player  (Esc)":"Home  (Esc)";
         ui.SortLabel=new[]{"Name","Date modified","Type"}[sort];
+        ui.FilterLabel=FilterName;
         ui.Count="";
         ForgetFailedPreviews();
         var (dirs,media)=await Task.Run(()=>Listing(dir));
         if(seq!=browseSeq||closing)return;
+        browseKinds=media.GroupBy(f=>Path.GetExtension(f).ToLowerInvariant()).Select(g=>(g.Key,g.Count()))
+            .OrderByDescending(k=>k.Item2).ThenBy(k=>k.Key).ToArray();
+        int total=media.Length;
+        media=media.Where(Shows).ToArray();
         browseFiles=media;
         galleryShots.Clear();covers.Clear();wanted.Clear();
         var shots=new Shot[media.Length];
@@ -232,10 +262,12 @@ partial class Viewer {
             galleryShots[f]=shots[i];
         }
         int clips=media.Length,folders=dirs.Length;
+        string items=clips==total?(clips==1?"1 item":$"{clips} items"):$"{clips} of {total} items";
         ui.Count=dir==null?(folders==1?"1 drive":$"{folders} drives")
-            :string.Join("  ·  ",new[]{clips>0?(clips==1?"1 item":$"{clips} items"):null,folders>0?(folders==1?"1 folder":$"{folders} folders"):null}.Where(s=>s!=null));
+            :string.Join("  ·  ",new[]{clips>0||total>0?items:null,folders>0?(folders==1?"1 folder":$"{folders} folders"):null}.Where(s=>s!=null));
         if(trace)Log($"{Now} browse {dir} folders={dirs.Length} files={media.Length} viewWidth={galleryView.ActualWidth}");
-        galleryView.Load(dirs,shots,Array.FindIndex(media,f=>f.Equals(FileNow,StringComparison.OrdinalIgnoreCase)));
+        galleryView.Load(dirs,shots,Array.FindIndex(media,f=>f.Equals(FileNow,StringComparison.OrdinalIgnoreCase)),
+            total>0&&clips==0?$"No {(browseFilter.StartsWith('.')?FilterName+" files":FilterName.ToLowerInvariant())} in this folder. Set the filter to All types to see everything.":"Nothing to show here. Open a folder above, or go up a level.");
         // Start on the top of the folder right away rather than waiting for tiles to report in.
         // The queue serves the newest request first, so these go in bottom-up; tiles you scroll to jump ahead.
         for(int i=Math.Min(media.Length,120)-1;i>=0;i--)if(shots[i].Waiting)WantFile(media[i]);
@@ -361,6 +393,7 @@ partial class Viewer {
             case "folder":if(!gallery)Gallery();break;
             case "up":GoUp();break;
             case "sort":Resort((sort+1)%3);break;
+            case "filter":FilterMenu(at);break;
             case "adjust":ToggleAdjust();break;
             case "adjust-reset":exposure=0;contrast=saturation=0;ApplyAdjust();break;
         }

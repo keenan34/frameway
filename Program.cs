@@ -36,6 +36,10 @@ class Settings {
     public bool CaptionBold{get;set;}
     public bool CaptionItalic{get;set;}
     public string Lut{get;set;}="";
+    // Every .cube LUT you have loaded, newest first, and whether the LUT was on when you closed Frameway.
+    public List<string> Luts{get;set;}=[];
+    public bool LutOn{get;set;}
+    public double TileWidth{get;set;}=208;
 }
 partial class Viewer:Form {
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h,int a,ref int v,int size);
@@ -69,6 +73,8 @@ partial class Viewer:Form {
     public Viewer(string[] args){
         test=args.Contains("--test");
         if(!test)try{prefs=JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsFile))??new();}catch{}
+        if(prefs.Lut!=""&&!prefs.Luts.Contains(prefs.Lut,StringComparer.OrdinalIgnoreCase))prefs.Luts.Insert(0,prefs.Lut);
+        lut=prefs.LutOn;
 #if FRAMEWAY_DEV
         Icon=new Icon(Path.Combine(AppContext.BaseDirectory,"Frameway.ico"));
 #else
@@ -182,12 +188,11 @@ partial class Viewer:Form {
         Text=Path.GetFileName(FileNow)+" – "+Media.Name;
         prefs.Recent.Remove(FileNow);prefs.Recent.Insert(0,FileNow);
         if(prefs.Recent.Count>16)prefs.Recent.RemoveAt(16);
-        if(photo)lut=false;
         LayoutPlayer();
         mp.Set("video-zoom",0);mp.Set("video-rotate",0);
         mp.Set("video-pan-x",0);mp.Set("video-pan-y",0);
         mp.Set("video-aspect-override","no");
-        mp.Set("image-lut",lut?Look:"");
+        mp.Set("image-lut",lut&&!photo?Look:"");
         mp.Cmd("loadfile",pathPlaying,"replace","0","start="+start.ToString("0.###"));
         Redraw();
     }
@@ -295,9 +300,17 @@ partial class Viewer:Form {
         LayoutPlayer();
     }
     string Look=>File.Exists(prefs.Lut)?prefs.Lut:Media.Vlog();
+    // The LUT choice is remembered: it stays on from clip to clip (photos are shown as they are) and across restarts.
     void SetLook(bool active){
-        lut=active;mp.Set("image-lut",lut?Look:"");
+        lut=active;prefs.LutOn=lut;Save();
+        mp.Set("image-lut",lut&&!photo?Look:"");
         Tell(lut?"Previewing "+Path.GetFileNameWithoutExtension(Look):"Showing original colors");
+    }
+    void UseLut(string path){
+        prefs.Luts.RemoveAll(l=>l.Equals(path,StringComparison.OrdinalIgnoreCase));
+        if(path!="")prefs.Luts.Insert(0,path);
+        if(prefs.Luts.Count>8)prefs.Luts.RemoveRange(8,prefs.Luts.Count-8);
+        prefs.Lut=path;SetLook(true);
     }
     void ApplyAspect(){
         var h=mp.Num("height");
@@ -329,11 +342,61 @@ partial class Viewer:Form {
             rows.Add(("Decoder",dec is "" or "no"?"Software":"Hardware ("+dec+")"));
             rows.Add(("Dropped frames",$"{mp.Num("frame-drop-count")+mp.Num("decoder-frame-drop-count"):0}"));
         }
-        try{rows.Add(("File size",Bytes(new FileInfo(FileNow).Length)));}catch{}
+        try{
+            var file=new FileInfo(FileNow);
+            rows.Add(("File size",Bytes(file.Length)));
+            if(metaFor!=FileNow){metaFor=FileNow;(taken,place)=photo?PhotoMeta(FileNow):VideoMeta();}
+            if(taken is {} t)rows.Add((photo?"Taken":"Recorded",t.ToString("MMM d, yyyy  h:mm tt")));
+            else rows.Add(("Modified",file.LastWriteTime.ToString("MMM d, yyyy  h:mm tt")));
+            if(place!=null)rows.Add(("Location",place));
+        }catch{}
         ui.InfoLabels=string.Join("\n",rows.Select(r=>r.Item1));
         ui.InfoValues=string.Join("\n",rows.Select(r=>r.Item2==""?"–":r.Item2));
         PlaceChrome();
     }
+    // When and where the clip or photo was shot, read once per file: videos from their container tags
+    // (phones write GPS as ISO 6709, e.g. "+40.7128-074.0060/"), photos from EXIF. Most cameras record no location.
+    string metaFor="";
+    DateTime? taken;
+    string? place;
+    (DateTime?,string?) VideoMeta(){
+        if(proxy)return (null,null);
+        DateTime? when=DateTimeOffset.TryParse(mp.Get("metadata/by-key/creation_time"),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var d)&&d.Year>1971?d.LocalDateTime:null;
+        string? where=null;
+        foreach(var key in new[]{"com.apple.quicktime.location.ISO6709","location","location-eng"}){
+            var m=System.Text.RegularExpressions.Regex.Match(mp.Get("metadata/by-key/"+key),@"^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)");
+            if(m.Success){where=Place(double.Parse(m.Groups[1].Value,CultureInfo.InvariantCulture),double.Parse(m.Groups[2].Value,CultureInfo.InvariantCulture));break;}
+        }
+        return (when,where);
+    }
+    static (DateTime?,string?) PhotoMeta(string path){
+        try{
+            using var stream=File.OpenRead(path);
+            var frame=System.Windows.Media.Imaging.BitmapDecoder.Create(stream,System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation|System.Windows.Media.Imaging.BitmapCreateOptions.IgnoreColorProfile,
+                System.Windows.Media.Imaging.BitmapCacheOption.None).Frames[0];
+            if(frame.Metadata is not System.Windows.Media.Imaging.BitmapMetadata meta)return (null,null);
+            DateTime? when=null;
+            try{if(DateTime.TryParse(meta.DateTaken,out var d))when=d;}catch{}
+            string? where=null;
+            foreach(var gps in new[]{"/app1/ifd/gps","/ifd/gps"}){
+                double? lat=Degrees(Query(meta,gps+"/{ushort=2}")),lon=Degrees(Query(meta,gps+"/{ushort=4}"));
+                if(lat==null||lon==null)continue;
+                if(Query(meta,gps+"/{ushort=1}") is string ns&&ns.StartsWith('S'))lat=-lat;
+                if(Query(meta,gps+"/{ushort=3}") is string ew&&ew.StartsWith('W'))lon=-lon;
+                where=Place(lat.Value,lon.Value);break;
+            }
+            return (when,where);
+        }catch{return (null,null);}
+    }
+    static object? Query(System.Windows.Media.Imaging.BitmapMetadata meta,string q){try{return meta.ContainsQuery(q)?meta.GetQuery(q):null;}catch{return null;}}
+    // EXIF stores degrees, minutes and seconds as three rationals; WIC packs each as numerator (low) and denominator (high).
+    static double? Degrees(object? value){
+        if(value is not ulong[] {Length:3} r)return null;
+        double Part(ulong x){double den=x>>32;return den==0?0:(uint)x/den;}
+        return Part(r[0])+Part(r[1])/60+Part(r[2])/3600;
+    }
+    static string? Place(double lat,double lon)=>lat==0&&lon==0?null:
+        $"{Math.Abs(lat).ToString("0.0000",CultureInfo.InvariantCulture)}° {(lat<0?"S":"N")}, {Math.Abs(lon).ToString("0.0000",CultureInfo.InvariantCulture)}° {(lon<0?"W":"E")}";
     static string Bytes(long n)=>n>=1L<<30?$"{n/(double)(1L<<30):0.0} GB":n>=1L<<20?$"{n/(double)(1L<<20):0.0} MB":$"{n/1024d:0} KB";
     string ProxyPath=>Path.Combine(Media.Root,Media.Id(FileNow)+".mp4");
     void CancelEncoding(){try{if(encoding is {HasExited:false})encoding.Kill();}catch{}}

@@ -18,7 +18,7 @@ public abstract class Notify:INotifyPropertyChanged {
 public sealed class PlayerState:Notify {
     string title="",counter="",notice="",elapsed="0:00",total="0:00",caption="",speed="1×";
     string playGlyph="",playHint="Play  (Space)",starGlyph="",volumeGlyph="",fullGlyph="",fullHint="Full screen  (Enter)";
-    string folder="",count="",sortLabel="Name",infoLabels="",infoValues="";
+    string folder="",count="",sortLabel="Name",filterLabel="All types",infoLabels="",infoValues="";
     bool photo,starred,tools,info,gallery,pinned,proxy,speedOn;
     double position,level;
     Shot[] strip=[];
@@ -54,6 +54,10 @@ public sealed class PlayerState:Notify {
     public string Folder{get=>folder;set=>Set(ref folder,value);}
     public string Count{get=>count;set=>Set(ref count,value);}
     public string SortLabel{get=>sortLabel;set=>Set(ref sortLabel,value);}
+    public string FilterLabel{get=>filterLabel;set=>Set(ref filterLabel,value);}
+    // Explorer tile width in pixels; the view reports slider moves back through TileSized (final=true on release).
+    public double TileWidth{get;set;}=208;
+    public Action<double,bool>? TileSized;
     public string InfoLabels{get=>infoLabels;set=>Set(ref infoLabels,value);}
     public string InfoValues{get=>infoValues;set=>Set(ref infoValues,value);}
 

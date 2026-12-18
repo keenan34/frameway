@@ -5,6 +5,9 @@
              Background="{StaticResource PageBg}" AllowDrop="True" Drop="Dropped" DragOver="Dragging" PreviewKeyDown="Pressed"
              UseLayoutRounding="True">
     <UserControl.Resources>
+        <!-- Tile size follows the size slider; GalleryView.Resize replaces these -->
+        <sys:Double x:Key="TileWidth" xmlns:sys="clr-namespace:System;assembly=mscorlib">208</sys:Double>
+        <GridLength x:Key="ThumbHeight">117</GridLength>
         <!-- A parent folder in the path trail: quiet until hovered -->
         <Style x:Key="CrumbButton" TargetType="Button">
             <Setter Property="Focusable" Value="False"/>
@@ -30,9 +33,9 @@
 
         <!-- Clip tile -->
         <DataTemplate x:Key="Tile" DataType="{x:Type ui:Shot}">
-            <Grid x:Name="Root" Width="208" Margin="6,0,6,12" Background="Transparent" MouseLeftButtonUp="Pick" Loaded="Realized">
+            <Grid x:Name="Root" Width="{DynamicResource TileWidth}" Margin="6,0,6,12" Background="Transparent" MouseLeftButtonUp="Pick" Loaded="Realized">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="117"/>
+                    <RowDefinition Height="{DynamicResource ThumbHeight}"/>
                     <RowDefinition Height="28"/>
                 </Grid.RowDefinitions>
                 <Border x:Name="Ring" Margin="-3" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent"/>
@@ -66,15 +69,14 @@
 
         <!-- Folder tile: a contact sheet of the first four clips inside, with a folder badge and count -->
         <DataTemplate x:Key="FolderTile" DataType="{x:Type ui:FolderCard}">
-            <Grid x:Name="Root" Width="208" Margin="6,0,6,12" Background="Transparent" MouseLeftButtonUp="OpenFolder" Loaded="FolderRealized">
+            <Grid x:Name="Root" Width="{DynamicResource TileWidth}" Margin="6,0,6,12" Background="Transparent" MouseLeftButtonUp="OpenFolder" Loaded="FolderRealized">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="117"/>
+                    <RowDefinition Height="{DynamicResource ThumbHeight}"/>
                     <RowDefinition Height="28"/>
                 </Grid.RowDefinitions>
                 <Border x:Name="Ring" Margin="-3" CornerRadius="7" BorderThickness="2" BorderBrush="Transparent"/>
                 <Border CornerRadius="4" Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardStroke}" BorderThickness="1"/>
-                <Grid Visibility="{Binding HasMedia, Converter={StaticResource Show}}">
-                    <Grid.Clip><RectangleGeometry Rect="0,0,208,117" RadiusX="4" RadiusY="4"/></Grid.Clip>
+                <Grid Visibility="{Binding HasMedia, Converter={StaticResource Show}}" SizeChanged="ClipSheet">
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
                     <Border Margin="0,0,1,1" Background="#FF333333"><Border Margin="0" RenderOptions.BitmapScalingMode="HighQuality"><Border.Background><ImageBrush ImageSource="{Binding A}" Stretch="UniformToFill"/></Border.Background></Border></Border>
@@ -155,6 +157,18 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,2">
                 <TextBlock Text="{Binding Count}" Margin="0,0,14,0" VerticalAlignment="Center" FontFamily="{StaticResource FontText}" FontSize="13"
                            Foreground="{StaticResource TextTertiary}" Typography.NumeralAlignment="Tabular"/>
+                <!-- Thumbnail size: small tile glyph, slider, large tile glyph -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0" Background="Transparent" ui:Hint.Text="Thumbnail size">
+                    <TextBlock Text="&#xE739;" FontFamily="{StaticResource FontIcons}" FontSize="9" Foreground="{StaticResource TextTertiary}" VerticalAlignment="Center"/>
+                    <ui:Scrubber x:Name="SizeBar" Width="104" Height="28" Margin="8,0" WheelStep="0.05" Fill="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                    <TextBlock Text="&#xE739;" FontFamily="{StaticResource FontIcons}" FontSize="14" Foreground="{StaticResource TextTertiary}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <Button Style="{StaticResource Standard}" Tag="filter" Click="Act" VerticalAlignment="Center" Margin="0,0,8,0" ui:Hint.Text="Show only some types">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE71C;" FontFamily="{StaticResource FontIcons}" FontSize="14" VerticalAlignment="Center" Margin="0,1,8,0"/>
+                        <TextBlock Text="{Binding FilterLabel}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource Standard}" Tag="sort" Click="Act" VerticalAlignment="Center" ui:Hint.Text="Change sort order">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE8CB;" FontFamily="{StaticResource FontIcons}" FontSize="14" VerticalAlignment="Center" Margin="0,1,8,0"/>

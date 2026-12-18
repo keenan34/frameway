@@ -100,7 +100,10 @@ public sealed class RowTemplates:DataTemplateSelector {
 
 // The media explorer: folders (as contact-sheet tiles) above the clips of the folder being browsed.
 public partial class GalleryView {
-    const double TileW=220,RowH=157,SectionH=36;
+    const double SectionH=36,MinTile=140,MaxTile=360;
+    double tile=208;
+    double TileW=>tile+12;
+    double RowH=>Math.Round(tile*9/16)+28+12;
     FolderCard[] folders=[];
     Shot[] shots=[];
     int columns,current=-1;
@@ -108,12 +111,30 @@ public partial class GalleryView {
     public GalleryView(){
         InitializeComponent();
         SizeChanged+=(_,_)=>Reflow(false);
-        Loaded+=(_,_)=>Reflow(true);
+        Loaded+=(_,_)=>{if(State is {} p)Resize(p.TileWidth,false);SizeBar.Value=(tile-MinTile)/(MaxTile-MinTile);Reflow(true);};
+        SizeBar.Moved+=(f,final)=>{Resize(MinTile+f*(MaxTile-MinTile),true);State?.TileSized?.Invoke(tile,final);};
     }
-    public void Load(FolderCard[] dirs,Shot[] items,int now){
+    public void Load(FolderCard[] dirs,Shot[] items,int now,string empty="Nothing to show here. Open a folder above, or go up a level."){
         folders=dirs;shots=items;current=now;columns=0;
+        Empty.Text=empty;
         Empty.Visibility=dirs.Length==0&&items.Length==0?Visibility.Visible:Visibility.Collapsed;
         Reflow(true);
+    }
+    // Thumbnails keep a 16:9 frame at every size; the rows are rebuilt around the clip at the top of the view.
+    void Resize(double width,bool keepPlace){
+        width=Math.Round(Math.Clamp(width,MinTile,MaxTile));
+        if(width==tile&&columns>0)return;
+        double from=scroll is {ExtentHeight:>0} s?s.VerticalOffset/s.ExtentHeight:0;
+        tile=width;
+        Resources["TileWidth"]=tile;
+        Resources["ThumbHeight"]=new GridLength(Math.Round(tile*9/16));
+        if(!keepPlace)return;
+        columns=0;Reflow(false);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,()=>{if(scroll!=null)scroll.ScrollToVerticalOffset(from*scroll.ExtentHeight);});
+    }
+    // Folder contact sheets clip to the tile's rounded corners at whatever size the tile is.
+    void ClipSheet(object s,SizeChangedEventArgs e){
+        if(s is FrameworkElement f)f.Clip=new RectangleGeometry(new Rect(e.NewSize),4,4);
     }
     void Reflow(bool jump){
         double w=Rows.ActualWidth;

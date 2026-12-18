@@ -101,14 +101,17 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
     }
 
     // Starts sound at a timeline time. Reverse play is silent, as in CutLite.
+    // Diagnostics: sample frames a decoder couldn't supply, and how many times sound (re)started.
+    public static long Starved,Starts;
     public void Play(double from,double shuttle){
+        Starts++;
         Stop();
         lock(gate){
             origin=from;rate=shuttle;rendered=0;
             Sync();
         }
         if(shuttle<=0)return;
-        // Open the decoders for what's under the playhead first and give them up to 400 ms to fill
+        // Open the decoders for what's under the playhead first and give them up to a second to fill
         // 0.25 s each, so playback doesn't start with a gap (a click).
         lock(gate){
             foreach(var c in project?.Clips??[]){
@@ -116,7 +119,7 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
                 if(editor.Media(c.MediaId) is {HasAudio:true} m)sources[c.Id]=new Source(c,m,Math.Max(from,c.Start),shuttle);
             }
         }
-        var until=Environment.TickCount64+400;
+        var until=Environment.TickCount64+1000; // a 4K camera file takes FFmpeg about half a second to open
         while(Environment.TickCount64<until){
             bool ready;lock(gate)ready=sources.Values.All(x=>x.Done||x.Buffered>=Rate/4||x.From>from);
             if(ready)break;
@@ -154,16 +157,24 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
     }
     // Mixer thread: fill the sound card's buffer.
     bool playThreadBoost;
+    public static double MaxGap,MaxMix;static long lastRead;
     public int Read(float[] buffer,int offset,int count){
+        long now=System.Diagnostics.Stopwatch.GetTimestamp();
+        if(lastRead!=0)MaxGap=Math.Max(MaxGap,(now-lastRead)*1000.0/System.Diagnostics.Stopwatch.Frequency);
+        lastRead=now;
+        try{return Mix(buffer,offset,count);}
+        finally{MaxMix=Math.Max(MaxMix,(System.Diagnostics.Stopwatch.GetTimestamp()-now)*1000.0/System.Diagnostics.Stopwatch.Frequency);}
+    }
+    int Mix(float[] buffer,int offset,int count){
         if(playThreadBoost){playThreadBoost=false;try{Thread.CurrentThread.Priority=ThreadPriority.Highest;}catch{}}
         lock(gate){
             var p=project;
             int frames=count/2;
             double t0=origin+rendered/(double)Rate*rate;
-            // Open decoders for clips that start within the next 0.75 s (more at higher shuttle speeds).
+            // Open decoders for clips that start within the next 2 s (more at higher shuttle speeds).
             if(p!=null)foreach(var c in p.Clips){
                 if(c.Type!="audio"||sources.ContainsKey(c.Id))continue;
-                double end=t0+frames/(double)Rate*rate+0.75*rate;
+                double end=t0+frames/(double)Rate*rate+2*rate;
                 if(c.End<=t0||c.Start>end)continue;
                 if(editor.Media(c.MediaId) is not {HasAudio:true} m)continue;
                 sources[c.Id]=new Source(c,m,Math.Max(t0,c.Start),rate);
@@ -187,7 +198,7 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
                     // Each output frame is rate/48000 s of timeline; more than 50 ms behind means a stall.
                     long due=(long)((t-s.From)*Rate/rate);
                     if(due-s.Taken>Rate/20)s.Skip(due-s.Taken);
-                    if(!s.Take(out var l,out var r))continue;
+                    if(!s.Take(out var l,out var r)){Starved++;continue;}
                     double rel=t-c.Start,g=Editor.DbToGain(c.GainDb)*trackGain;
                     if(c.FadeIn>0)g*=Math.Clamp(rel/c.FadeIn,0,1);
                     if(c.FadeOut>0)g*=Math.Clamp((c.Duration-rel)/c.FadeOut,0,1);

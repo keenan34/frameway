@@ -75,6 +75,8 @@ sealed class FrameStream : IDisposable {
             foreach(var a in args)info.ArgumentList.Add(a);
             Directory.CreateDirectory(Media.Root);
             process=Process.Start(info)!;
+            // Pictures give way to sound: a late video frame is skipped unseen, a late audio buffer is a click.
+            try{process.PriorityClass=ProcessPriorityClass.BelowNormal;}catch{}
             var errors=process.StandardError.ReadToEndAsync(token);
             var output=process.StandardOutput.BaseStream;
             int size=Width*Height*4,count=0;

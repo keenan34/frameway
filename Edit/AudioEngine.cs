@@ -53,8 +53,9 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
             args.AddRange(["-ac","2","-ar",Rate.ToString(),"-f","f32le","pipe:1"]);
             foreach(var a in args)info.ArgumentList.Add(a);
             try{process=Process.Start(info);}catch{Done=true;return;}
+            try{process!.PriorityClass=ProcessPriorityClass.AboveNormal;}catch{}
             _=process!.StandardError.ReadToEndAsync();
-            _=Task.Run(Pump);
+            new Thread(Pump){IsBackground=true,Priority=ThreadPriority.AboveNormal,Name="Frameway audio decoder"}.Start();
         }
         void Pump(){
             var bytes=new byte[16384];var stream=process!.StandardOutput.BaseStream;int keep=0;
@@ -121,9 +122,11 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
             if(ready)break;
             Thread.Sleep(10);
         }
-        output=new WaveOutEvent{DesiredLatency=240,NumberOfBuffers=4};
+        output=new WaveOutEvent{DesiredLatency=300,NumberOfBuffers=4};
         output.Init(this);
         output.Play();
+        // NAudio's playback thread mixes every buffer; keep it ahead of the video decoders.
+        playThreadBoost=true;
     }
     public void Stop(){
         var o=output;output=null;
@@ -150,7 +153,9 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
         }
     }
     // Mixer thread: fill the sound card's buffer.
+    bool playThreadBoost;
     public int Read(float[] buffer,int offset,int count){
+        if(playThreadBoost){playThreadBoost=false;try{Thread.CurrentThread.Priority=ThreadPriority.Highest;}catch{}}
         lock(gate){
             var p=project;
             int frames=count/2;

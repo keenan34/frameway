@@ -24,6 +24,7 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
     // Peak levels since the last read: per audio track and the master, left and right.
     readonly Dictionary<string,(float l,float r)> peaks=[];
     (float l,float r) masterPeak;
+    float limit=1f;
     public bool Running=>output!=null;
 
     public AudioEngine(Editor editor){this.editor=editor;}
@@ -76,6 +77,7 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
             }catch{}
             finally{Done=true;}
         }
+        public int Buffered{get{lock(ring)return count/2;}}
         // Stereo frames taken or skipped so far: the mixer compares it with where the clip should be.
         public long Taken;
         // Takes one stereo frame; false while the decoder hasn't caught up (silence is played instead).
@@ -105,7 +107,21 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
             Sync();
         }
         if(shuttle<=0)return;
-        output=new WaveOutEvent{DesiredLatency=120,NumberOfBuffers=3};
+        // Open the decoders for what's under the playhead first and give them up to 400 ms to fill
+        // 0.25 s each, so playback doesn't start with a gap (a click).
+        lock(gate){
+            foreach(var c in project?.Clips??[]){
+                if(c.Type!="audio"||c.End<=from||c.Start>from+0.5||sources.ContainsKey(c.Id))continue;
+                if(editor.Media(c.MediaId) is {HasAudio:true} m)sources[c.Id]=new Source(c,m,Math.Max(from,c.Start),shuttle);
+            }
+        }
+        var until=Environment.TickCount64+400;
+        while(Environment.TickCount64<until){
+            bool ready;lock(gate)ready=sources.Values.All(x=>x.Done||x.Buffered>=Rate/4||x.From>from);
+            if(ready)break;
+            Thread.Sleep(10);
+        }
+        output=new WaveOutEvent{DesiredLatency=240,NumberOfBuffers=4};
         output.Init(this);
         output.Play();
     }
@@ -177,9 +193,17 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
                 var prev=trackPeak.GetValueOrDefault(c.TrackId);
                 trackPeak[c.TrackId]=(Math.Max(prev.l,tl),Math.Max(prev.r,trr));
             }
-            // The export ends with alimiter at 0.98; a hard ceiling keeps the preview from clipping harshly.
+            // The export ends with alimiter at 0.98. The preview uses a gentle limiter: a gain that drops
+            // instantly on a peak and recovers over about 100 ms, so loud mixes compress instead of
+            // being chopped flat (which is what clipping sounds like).
+            for(int i=0;i<count;i+=2){
+                float peak=Math.Max(Math.Abs(buffer[offset+i]),Math.Abs(buffer[offset+i+1]));
+                float need=peak*limit>0.98f?0.98f/peak:limit;
+                limit=need<limit?need:Math.Min(1f,limit+(1f-limit)*0.0002f);
+                buffer[offset+i]*=limit;buffer[offset+i+1]*=limit;
+            }
             for(int i=0;i<count;i++){
-                float v=Math.Clamp(buffer[offset+i],-0.98f,0.98f);buffer[offset+i]=v;
+                float v=buffer[offset+i];
                 if((i&1)==0)ml=Math.Max(ml,Math.Abs(v));else mr=Math.Max(mr,Math.Abs(v));
             }
             foreach(var (id,pk) in trackPeak){var o=peaks.GetValueOrDefault(id);peaks[id]=(Math.Max(o.l,pk.l),Math.Max(o.r,pk.r));}

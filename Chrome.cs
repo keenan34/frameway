@@ -361,7 +361,16 @@ partial class Viewer {
         int c=playing?0:unchecked((int)0xFFFFFFFF);
         DwmSetWindowAttribute(Handle,35,ref c,4);
     }
+    // Cursor.Hide counts for every window on this thread, the file pickers included, so a dialog
+    // shows the pointer and holds off auto-hide until it closes.
+    bool dialogOpen;
+    DialogResult Ask(CommonDialog d){
+        dialogOpen=true;Wake();Pointer(false);
+        try{return d.ShowDialog(this);}
+        finally{dialogOpen=false;lastMove=Now;}
+    }
     void Pointer(bool hide){
+        if(dialogOpen)hide=false;
         if(hide==pointerHidden)return;
         pointerHidden=hide;
         if(hide)Cursor.Hide();else Cursor.Show();

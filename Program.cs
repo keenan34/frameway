@@ -129,9 +129,9 @@ partial class Viewer:Form {
     }
     void Tell(string message){notice=message;noticeUntil=Now+2200;Wake();Redraw();}
     void Choose(bool folder=false){
-        if(folder){using var d=new FolderBrowserDialog();if(d.ShowDialog(this)==DialogResult.OK)Open([d.SelectedPath]);}
+        if(folder){using var d=new FolderBrowserDialog();if(Ask(d)==DialogResult.OK)Open([d.SelectedPath]);}
         else{using var d=new OpenFileDialog{Multiselect=true,Filter="Media files|"+string.Join(";",(Media.Photos+" .mov .mp4 .mkv .avi .webm .m4v .mts .m2ts .wmv .mxf .ts .mpg .mpeg .vob .flv .3gp .ogv .hevc .m2v").Split(' ').Select(x=>"*"+x))+"|All files|*.*"};
-            if(d.ShowDialog(this)==DialogResult.OK)Open(d.FileNames);}
+            if(Ask(d)==DialogResult.OK)Open(d.FileNames);}
     }
     async void Open(string[] paths,bool exact=false){
         var seq=++request;
@@ -223,7 +223,7 @@ partial class Viewer:Form {
                 else if((photo||prefs.Advance)&&index+1<files.Length)Step(1);
             }
             if(Now>=nextStats){nextStats=Now+800;if(guide>0)Overlay();if(info)Stats();}
-            if(prefs.Hide&&!hidden&&!gallery&&!test&&!panning&&Now-lastMove>1800&&Now>noticeUntil&&!menuOpen&&!seeking&&proxyStatus==""&&!OverChrome()){
+            if(prefs.Hide&&!hidden&&!gallery&&!test&&!panning&&Now-lastMove>1800&&Now>noticeUntil&&!menuOpen&&!dialogOpen&&!seeking&&proxyStatus==""&&!OverChrome()){
                 peek=false;hidden=true;restingAt=Cursor.Position;LayoutPlayer();
             }
         }

@@ -61,7 +61,7 @@ partial class Viewer {
             m.Item(Path.GetFileNameWithoutExtension(cube),()=>UseLut(cube),lut&&cube.Equals(prefs.Lut,StringComparison.OrdinalIgnoreCase));
         m.Item("Load .cube LUT…",()=>{
             using var d=new OpenFileDialog{Filter="3D LUT|*.cube"};
-            if(d.ShowDialog(this)==DialogResult.OK)UseLut(d.FileName);
+            if(Ask(d)==DialogResult.OK)UseLut(d.FileName);
         });
         m.Item("Compare with original",()=>SetLook(!lut),keys:"B");
         m.Item("Exposure, contrast and saturation…",ToggleAdjust,adjusting,keys:"A");
@@ -107,7 +107,7 @@ partial class Viewer {
         foreach(var (id,label,on) in subs)m.Item(label,()=>mp.Set("sid",id),on);
         m.Item("Load subtitles…",()=>{
             using var d=new OpenFileDialog{Filter="Subtitles|*.srt;*.ass;*.vtt;*.ssa;*.sub"};
-            if(d.ShowDialog(this)==DialogResult.OK)mp.Cmd("sub-add",d.FileName,"select");
+            if(Ask(d)==DialogResult.OK)mp.Cmd("sub-add",d.FileName,"select");
         });
         ShowMenu(m,at);
     }
@@ -134,7 +134,7 @@ partial class Viewer {
         if(!loaded)return;
         using var d=new SaveFileDialog{Filter="JPEG image|*.jpg",FileName=Path.GetFileNameWithoutExtension(FileNow)+"-"+(int)(time*1000)+".jpg"};
         bool resume=!paused&&!photo;mp.Set("pause","yes");
-        bool ok=d.ShowDialog(this)==DialogResult.OK;
+        bool ok=Ask(d)==DialogResult.OK;
         if(resume)mp.Set("pause","no");
         if(!ok)return;
         var path=d.FileName;

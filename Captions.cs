@@ -251,7 +251,7 @@ partial class Viewer {
         m.Item(other?prefs.CaptionFont+"…":"Other font…",()=>{
             using var d=new FontDialog{ShowEffects=false,AllowVerticalFonts=false,FontMustExist=true};
             try{d.Font=new Font(prefs.CaptionFont,20,(prefs.CaptionBold?FontStyle.Bold:0)|(prefs.CaptionItalic?FontStyle.Italic:0));}catch{}
-            if(d.ShowDialog(this)==DialogResult.OK)Apply(()=>{prefs.CaptionFont=d.Font.Name;prefs.CaptionBold=d.Font.Bold;prefs.CaptionItalic=d.Font.Italic;});
+            if(Ask(d)==DialogResult.OK)Apply(()=>{prefs.CaptionFont=d.Font.Name;prefs.CaptionBold=d.Font.Bold;prefs.CaptionItalic=d.Font.Italic;});
         },other);
         m.Separator().Header("Style");
         m.Toggle("Bold",()=>Apply(()=>prefs.CaptionBold=!prefs.CaptionBold),prefs.CaptionBold);
@@ -264,7 +264,7 @@ partial class Viewer {
         m.Item(custom?"Custom "+prefs.CaptionColor+"…":"Other color…",()=>{
             using var d=new ColorDialog{FullOpen=true,AnyColor=true};
             try{d.Color=ColorTranslator.FromHtml(prefs.CaptionColor);}catch{}
-            if(d.ShowDialog(this)==DialogResult.OK)Apply(()=>prefs.CaptionColor=$"#{d.Color.R:X2}{d.Color.G:X2}{d.Color.B:X2}");
+            if(Ask(d)==DialogResult.OK)Apply(()=>prefs.CaptionColor=$"#{d.Color.R:X2}{d.Color.G:X2}{d.Color.B:X2}");
         },custom);
         m.Separator().Header("Size");
         // Drag for big changes, scroll for one step at a time; saved when you let go.

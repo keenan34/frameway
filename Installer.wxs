@@ -1,50 +1,52 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Frameway" Manufacturer="Frameway" Version="1.8.4" UpgradeCode="be566dae-2f44-4888-8231-38b1c51ec367" Scope="perUser">
+  <Package Name="Frameway" Manufacturer="Frameway" Version="1.9.0" UpgradeCode="be566dae-2f44-4888-8231-38b1c51ec367" Scope="perUser">
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Frameway is installed."/>
     <MediaTemplate EmbedCab="yes" CompressionLevel="low"/>
     <Icon Id="AppIcon.ico" SourceFile="Frameway.ico"/>
     <Property Id="ARPPRODUCTICON" Value="AppIcon.ico"/>
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="AppsFolder" Name="Programs">
-        <Directory Id="INSTALLDIR" Name="Frameway"/>
+        <Directory Id="INSTALLDIR" Name="Frameway">
+          <Directory Id="GpuDir" Name="GpuCaptions"><Directory Id="RuntimesDir" Name="runtimes"><Directory Id="VulkanDir" Name="vulkan"><Directory Id="NativeDir" Name="win-x64"/></Directory></Directory></Directory>
+        </Directory>
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="DesktopFolder"/>
     <StandardDirectory Id="ProgramMenuFolder"/>
     <ComponentGroup Id="Player" Directory="INSTALLDIR">
-      <Component Id="File0" Guid="fb2a8d12-eb15-44bf-8886-952ccb41f017">
-        <File Id="Payload0" Source="Release\Frameway.exe"/>
+      <Component Id="Payload10" Guid="d3216f9c-4837-4c00-95ab-928b760c9c2b">
+        <File Source="Release\Frameway.exe"/>
         <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="Frameway.exe" Type="string" Value="[INSTALLDIR]Frameway.exe" KeyPath="yes"/>
       </Component>
-      <Component Id="File1" Guid="640c8ae9-ab5c-413e-9d87-09ebb3d9571e">
-        <File Id="Payload1" Source="Release\libmpv-2.dll"/>
+      <Component Id="Payload11" Guid="48305a7c-2ddf-4a39-a55f-29741e081f3a">
+        <File Source="Release\Frameway.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="Frameway.dll" Type="string" Value="[INSTALLDIR]Frameway.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload12" Guid="e017e9c6-237e-462e-8473-3e5ac8e343be">
+        <File Source="Release\Frameway.runtimeconfig.json"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="Frameway.runtimeconfig.json" Type="string" Value="[INSTALLDIR]Frameway.runtimeconfig.json" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload13" Guid="4dd67c38-a643-4414-b1c1-2aad761a108f">
+        <File Source="Release\Frameway.deps.json"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="Frameway.deps.json" Type="string" Value="[INSTALLDIR]Frameway.deps.json" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload14" Guid="f6a60e16-18a4-4912-8355-a4cdcb42de43">
+        <File Source="Release\Frameway.ico"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="Frameway.ico" Type="string" Value="[INSTALLDIR]Frameway.ico" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload15" Guid="883f9542-be5e-44a5-a195-084bd338926d">
+        <File Source="Release\libmpv-2.dll"/>
         <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="libmpv-2.dll" Type="string" Value="[INSTALLDIR]libmpv-2.dll" KeyPath="yes"/>
       </Component>
-      <Component Id="File2" Guid="c0c1099e-3cbb-47ac-bc71-0a4561bd3f28">
-        <File Id="Payload2" Source="Release\D3DCompiler_47_cor3.dll"/>
-        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="D3DCompiler_47_cor3.dll" Type="string" Value="[INSTALLDIR]D3DCompiler_47_cor3.dll" KeyPath="yes"/>
-      </Component>
-      <Component Id="File3" Guid="8794d4ce-1ac6-45e3-ae47-77959efaa55d">
-        <File Id="Payload3" Source="Release\PenImc_cor3.dll"/>
-        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="PenImc_cor3.dll" Type="string" Value="[INSTALLDIR]PenImc_cor3.dll" KeyPath="yes"/>
-      </Component>
-      <Component Id="File4" Guid="e6bc270d-b23e-47da-8429-bdbf382e587a">
-        <File Id="Payload4" Source="Release\PresentationNative_cor3.dll"/>
-        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="PresentationNative_cor3.dll" Type="string" Value="[INSTALLDIR]PresentationNative_cor3.dll" KeyPath="yes"/>
-      </Component>
-      <Component Id="File5" Guid="bcc95108-e819-4056-8678-771b0d0cd813">
-        <File Id="Payload5" Source="Release\vcruntime140_cor3.dll"/>
-        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="vcruntime140_cor3.dll" Type="string" Value="[INSTALLDIR]vcruntime140_cor3.dll" KeyPath="yes"/>
-      </Component>
-      <Component Id="File6" Guid="77157354-b9ca-479a-8947-5dd155f3dae3">
-        <File Id="Payload6" Source="Release\wpfgfx_cor3.dll"/>
-        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="wpfgfx_cor3.dll" Type="string" Value="[INSTALLDIR]wpfgfx_cor3.dll" KeyPath="yes"/>
-      </Component>
-      <Component Id="File7" Guid="28ac1144-3291-44ee-8b9f-028b88a50be9">
-        <File Id="Payload7" Source="Release\ffmpeg.exe"/>
+      <Component Id="Payload16" Guid="497c9985-be3d-44af-8f4c-dc215f6d07e6">
+        <File Source="Release\ffmpeg.exe"/>
         <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="ffmpeg.exe" Type="string" Value="[INSTALLDIR]ffmpeg.exe" KeyPath="yes"/>
       </Component>
       <Component Id="FileAssociations" Guid="2c85674a-bfbe-45b6-90c8-f3e89d6bf330">
+        <RemoveFolder Id="RemoveNativeDir" Directory="NativeDir" On="uninstall"/>
+        <RemoveFolder Id="RemoveVulkanDir" Directory="VulkanDir" On="uninstall"/>
+        <RemoveFolder Id="RemoveRuntimesDir" Directory="RuntimesDir" On="uninstall"/>
+        <RemoveFolder Id="RemoveGpuDir" Directory="GpuDir" On="uninstall"/>
         <RemoveFolder Id="AppDir" Directory="INSTALLDIR" On="uninstall"/>
         <Shortcut Id="DesktopLink" Directory="DesktopFolder" Name="Frameway" Icon="AppIcon.ico" Target="[INSTALLDIR]Frameway.exe" WorkingDirectory="INSTALLDIR"/>
         <Shortcut Id="ProgramsLink" Directory="ProgramMenuFolder" Name="Frameway" Icon="AppIcon.ico" Target="[INSTALLDIR]Frameway.exe" WorkingDirectory="INSTALLDIR"/>
@@ -330,6 +332,62 @@
         <RegistryValue Root="HKCU" Key="Software\Classes\Applications\Frameway.exe\SupportedTypes" Name=".heif" Type="string" Value=""/>
       </Component>
     </ComponentGroup>
-    <Feature Id="Complete" Title="Frameway" Level="1"><ComponentGroupRef Id="Player"/></Feature>
+    <ComponentGroup Id="Gpu" Directory="GpuDir">
+      <Component Id="Payload17" Guid="8b48aaa9-f69d-4b8d-90d5-f789226356b0">
+        <File Source="Release\GpuCaptions\GpuCaptions.deps.json"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\GpuCaptions.deps.json" Type="string" Value="[INSTALLDIR]GpuCaptions\GpuCaptions.deps.json" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload18" Guid="dd812192-99be-466d-843d-d65f8d61106e">
+        <File Source="Release\GpuCaptions\GpuCaptions.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\GpuCaptions.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\GpuCaptions.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload19" Guid="a8326b92-7758-465c-be3d-f5badf40750d">
+        <File Source="Release\GpuCaptions\GpuCaptions.runtimeconfig.json"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\GpuCaptions.runtimeconfig.json" Type="string" Value="[INSTALLDIR]GpuCaptions\GpuCaptions.runtimeconfig.json" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload20" Guid="4ec9ccdb-ee4d-412d-8839-e39c5773a2b3">
+        <File Source="Release\GpuCaptions\Microsoft.Extensions.AI.Abstractions.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\Microsoft.Extensions.AI.Abstractions.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\Microsoft.Extensions.AI.Abstractions.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload21" Guid="0246a5c3-5bb6-4d3a-9479-d1f978bbcc1a">
+        <File Source="Release\GpuCaptions\System.IO.Pipelines.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\System.IO.Pipelines.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\System.IO.Pipelines.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload22" Guid="879130d1-794c-4b4a-b8a5-1c6ce9d21f93">
+        <File Source="Release\GpuCaptions\System.Text.Encodings.Web.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\System.Text.Encodings.Web.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\System.Text.Encodings.Web.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload23" Guid="00fd66e4-a5ad-464a-92df-a3c3b66ae9f2">
+        <File Source="Release\GpuCaptions\System.Text.Json.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\System.Text.Json.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\System.Text.Json.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload24" Guid="3f2c9044-164e-4bf6-beb0-e29e0c80c4a8">
+        <File Source="Release\GpuCaptions\Whisper.net.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\Whisper.net.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\Whisper.net.dll" KeyPath="yes"/>
+      </Component>
+    </ComponentGroup>
+    <ComponentGroup Id="Native" Directory="NativeDir">
+      <Component Id="Payload25" Guid="5da7f470-3bdd-45db-87b1-39b953a3191a">
+        <File Source="Release\GpuCaptions\runtimes\vulkan\win-x64\ggml-base-whisper.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\runtimes\vulkan\win-x64\ggml-base-whisper.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\runtimes\vulkan\win-x64\ggml-base-whisper.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload26" Guid="ab323307-9bf6-42cf-9d15-b9ea765b01e8">
+        <File Source="Release\GpuCaptions\runtimes\vulkan\win-x64\ggml-cpu-whisper.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\runtimes\vulkan\win-x64\ggml-cpu-whisper.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\runtimes\vulkan\win-x64\ggml-cpu-whisper.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload27" Guid="aea7029c-0386-4ea4-95f1-9b99bf58513a">
+        <File Source="Release\GpuCaptions\runtimes\vulkan\win-x64\ggml-vulkan-whisper.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\runtimes\vulkan\win-x64\ggml-vulkan-whisper.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\runtimes\vulkan\win-x64\ggml-vulkan-whisper.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload28" Guid="571b1c9e-5725-4554-94d8-f03ded5c47a4">
+        <File Source="Release\GpuCaptions\runtimes\vulkan\win-x64\ggml-whisper.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\runtimes\vulkan\win-x64\ggml-whisper.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\runtimes\vulkan\win-x64\ggml-whisper.dll" KeyPath="yes"/>
+      </Component>
+      <Component Id="Payload29" Guid="4bb2a3c2-418d-4803-b4d6-9aa2a2cf5591">
+        <File Source="Release\GpuCaptions\runtimes\vulkan\win-x64\whisper.dll"/>
+        <RegistryValue Root="HKCU" Key="Software\Frameway\Installed" Name="GpuCaptions\runtimes\vulkan\win-x64\whisper.dll" Type="string" Value="[INSTALLDIR]GpuCaptions\runtimes\vulkan\win-x64\whisper.dll" KeyPath="yes"/>
+      </Component>
+    </ComponentGroup>
+    <Feature Id="Complete" Title="Frameway" Level="1"><ComponentGroupRef Id="Player"/><ComponentGroupRef Id="Gpu"/><ComponentGroupRef Id="Native"/></Feature>
   </Package>
 </Wix>

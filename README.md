@@ -1,6 +1,6 @@
 # Frameway
 
-For daily use on Windows, follow the [Frameway Dev setup guide](FRAMEWAY-DEV.md). This build opens without a terminal, supports Vulkan acceleration for Whisper captions, and registers separately in Windows Default Apps.
+Frameway 1.9 runs on the [.NET 8 Desktop Runtime (Windows x64)](https://dotnet.microsoft.com/download/dotnet/8.0). The Windows launcher opens the player without a terminal.
 
 A fast, good-looking Windows 11 player for photos and big camera footage. It plays 4K, 6K and 10-bit files smoothly with the GPU, lets you browse folders of clips, preview log footage with a LUT, and make AI captions entirely on your own PC.
 
@@ -29,7 +29,7 @@ Built with .NET 8, the [mpv](https://mpv.io) engine, [FFmpeg](https://ffmpeg.org
 
 **AI captions, made on your PC**
 - Press `C` and Whisper (large-v3-turbo) transcribes the clip locally: no account, no upload, no tokens
-- On NVIDIA GPUs a minute of audio takes about a second; other PCs use FFmpeg on the CPU (slower than real time)
+- The bundled Whisper.net helper uses Vulkan on compatible GPUs. FFmpeg handles CPU fallback.
 - Hollywood-standard look by default (white Arial with outline and shadow), with any font, bold, italic, color, size, outline, shadow or a dark box
 - Captions are saved and come back next time you open the clip
 
@@ -54,6 +54,8 @@ To build the installer too:
 .\build.ps1 -Installer
 ```
 
+Run the resulting MSI to upgrade an existing per-user Frameway installation. The installer leaves Windows default app choices alone.
+
 That creates `Setup\Frameway-Setup.msi`, a per-user install (no administrator rights needed) with Start menu and desktop shortcuts and file associations for common photo and video formats. Open Windows Settings > Apps > Default apps if you want Frameway to be the default player.
 
 If PowerShell refuses to run the script, allow local scripts for this session first:
@@ -64,7 +66,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ### Smart App Control
 
-Builds you make yourself are not code-signed. If **Smart App Control** is on (Windows Security > App & browser control), Windows will block them, because it only allows signed apps or apps it has seen on many PCs. Either turn Smart App Control off, or wait for a signed release.
+Local builds are unsigned. Windows may block the launcher or individual dependencies. Test the release before upgrading and check the Code Integrity log if launch fails.
 
 ## Keyboard shortcuts
 
@@ -107,7 +109,6 @@ Everything Frameway keeps is under `%LOCALAPPDATA%\Frameway`:
 | `Previews\` | Thumbnail cache (trimmed to about 512 MB) |
 | `Captions\` | Captions you have made |
 | `Models\` | The Whisper speech model (about 550 MB, downloaded the first time you make captions) |
-| `Whisper\` | The NVIDIA GPU captioner (about 700 MB download, only on PCs with an NVIDIA GPU) |
 
 Your original files are never modified.
 

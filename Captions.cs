@@ -1,20 +1,14 @@
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 namespace Frameway;
 
 // AI captions made on this PC with Whisper (whisper.cpp): nothing is sent anywhere.
-// The NVIDIA build transcribes a minute of audio in about a second; without an NVIDIA GPU,
-// or if it fails, Frameway's own ffmpeg runs the same model on the CPU (slower than real time).
 partial class Viewer {
     const string ModelName="ggml-large-v3-turbo-q5_0.bin";
     const string ModelUrl="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"+ModelName;
-    const string GpuUrl="https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip";
-    static readonly string ModelDir=Path.Combine(Media.Root,"Models"),WhisperDir=Path.Combine(Media.Root,"Whisper"),CaptionDir=Path.Combine(Media.Root,"Captions");
+    static readonly string ModelDir=Path.Combine(Media.Root,"Models"),CaptionDir=Path.Combine(Media.Root,"Captions");
     static string ModelPath=>Path.Combine(ModelDir,ModelName);
-    static string WhisperCli=>Path.Combine(WhisperDir,"whisper-cli.exe");
-    static bool Nvidia=>File.Exists(Path.Combine(Environment.SystemDirectory,"nvcuda.dll"));
     static string CaptionPath(string file)=>Path.Combine(CaptionDir,Media.Id(file)+".srt");
     string captionStatus="";
     int captionLift=-1;
@@ -56,7 +50,6 @@ partial class Viewer {
             Directory.CreateDirectory(CaptionDir);
             if(!File.Exists(ModelPath))await Download(ModelUrl,ModelPath,"Downloading speech model",token);
             bool made=false;
-#if FRAMEWAY_DEV
             var log=Path.Combine(Media.Root,"caption-engine.log");
             File.WriteAllText(log,$"{DateTimeOffset.Now:u} Starting GPU captions\n");
             try{made=await OnGpu(file,srt,token);}
@@ -64,30 +57,11 @@ partial class Viewer {
             catch(Exception ex){File.AppendAllText(log,ex.Message+"\n");}
             bool usedGpu=made;
             if(!made)File.AppendAllText(log,"GPU unavailable. Using FFmpeg CPU fallback.\n");
-#else
-            if(Nvidia){
-                try{
-                    if(!File.Exists(WhisperCli)){
-                        var zip=Path.Combine(Media.Root,"whisper-cuda.zip");
-                        await Download(GpuUrl,zip,"Downloading GPU captioner",token);
-                        Status("Unpacking GPU captioner…");
-                        await Task.Run(()=>Unpack(zip),token);
-                        try{File.Delete(zip);}catch{}
-                    }
-                    made=await OnGpu(file,srt,token);
-                }catch(OperationCanceledException){throw;}
-                catch{made=false;}
-            }
-#endif
             if(!made)made=await OnCpu(file,srt,token);
             if(!made||!File.Exists(srt)){Tell("Captions could not be made for this file");return;}
             prefs.Captions=true;Save();
             if(FileNow==file){captioned=true;LoadCaptions();
-#if FRAMEWAY_DEV
                 Tell(usedGpu?"Captions ready · GPU (Vulkan)":"Captions ready · CPU fallback");
-#else
-                Tell("Captions ready");
-#endif
             }
             else Tell("Captions ready for "+Path.GetFileName(file));
         }catch(OperationCanceledException){Tell("Captions canceled");try{File.Delete(srt);}catch{}}
@@ -107,15 +81,10 @@ partial class Viewer {
                 token.ThrowIfCancellationRequested();
                 if(a.ExitCode!=0||!File.Exists(wav))return false; // e.g. a clip without sound
             }
-#if FRAMEWAY_DEV
             var helper=Path.Combine(AppContext.BaseDirectory,"GpuCaptions","GpuCaptions.dll");
-            var info=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(helper)!};
+            var info=new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"dotnet","dotnet.exe")){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(helper)!};
             foreach(var x in new[]{helper,ModelPath,wav,srt})info.ArgumentList.Add(x);
             bool active=false;
-#else
-            var info=new ProcessStartInfo(WhisperCli){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=WhisperDir};
-            foreach(var x in new[]{"-m",ModelPath,"-f",wav,"-l","auto","-sns","-pp","-osrt","-of",srt[..^4],"-t",Math.Max(2,Environment.ProcessorCount/2).ToString()})info.ArgumentList.Add(x);
-#endif
             using var p=Process.Start(info)!;captionProcess=p;
             using var kill=token.Register(()=>{try{p.Kill(true);}catch{}});
             Status("Making captions…");
@@ -123,7 +92,6 @@ partial class Viewer {
             var output=p.StandardOutput.ReadToEndAsync();
             string? line;
             while((line=await p.StandardError.ReadLineAsync())!=null){
-#if FRAMEWAY_DEV
                 if(line.Contains("using Vulkan")&&line.Contains("backend")){
                     active=true;Status("Making captions on GPU (Vulkan)…");
                 }
@@ -131,19 +99,11 @@ partial class Viewer {
                     File.AppendAllText(Path.Combine(Media.Root,"caption-engine.log"),line+"\n");
                 var m=progress.Match(line);
                 if(m.Success&&active)Status($"Making captions on GPU {m.Groups[1].Value}%");
-#else
-                var m=progress.Match(line);
-                if(m.Success)Status($"Making captions {m.Groups[1].Value}%");
-#endif
             }
             await output;await p.WaitForExitAsync();
             token.ThrowIfCancellationRequested();
-#if FRAMEWAY_DEV
             File.AppendAllText(Path.Combine(Media.Root,"caption-engine.log"),$"Exit {p.ExitCode}, GPU active: {active}\n");
             return active&&p.ExitCode==0&&File.Exists(srt)&&new FileInfo(srt).Length>0;
-#else
-            return p.ExitCode==0&&File.Exists(srt);
-#endif
         }finally{try{File.Delete(wav);}catch{}}
     }
 
@@ -186,15 +146,6 @@ partial class Viewer {
             }
         }
         File.Move(part,path,true);
-    }
-    // The release zip keeps its files under Release\; only those are needed.
-    static void Unpack(string zip){
-        Directory.CreateDirectory(WhisperDir);
-        using var a=ZipFile.OpenRead(zip);
-        foreach(var e in a.Entries){
-            if(e.Name=="")continue;
-            e.ExtractToFile(Path.Combine(WhisperDir,e.Name),true);
-        }
     }
     // Hollywood standard by default: white Arial with a thin black outline and soft shadow, no box,
     // bottom center (as in Netflix-style subtitles). The dark box is the Live Captions look.

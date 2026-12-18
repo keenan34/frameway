@@ -35,7 +35,7 @@ partial class Viewer {
     // Whisper's own timings, kept so the trimming can be retuned without making the captions again.
     static string Original(string srt)=>srt+".whisper";
     // Raise when the trimming rules change: captions trimmed by an older version are trimmed again.
-    const string TrimVersion="4";
+    const string TrimVersion="5";
 
     // Whisper stretches each line until the next one starts, so text stayed up through silence. Trim every
     // line to the speech inside it, from the sound's loudness every 50 ms (a quarter second of leeway at
@@ -66,15 +66,18 @@ partial class Viewer {
             int first=-1,last=-1;
             for(int k=Math.Max(0,a);k<=b;k++)if(loud[k]){if(first<0)first=k;last=k;}
             double s=c.Start,e=c.End;
-            if(first>=0){s=Math.Max(c.Start,first*Step-0.05);e=Math.Min(c.End,(last+1)*Step+0.35);}
+            if(first>=0){s=Math.Max(c.Start,first*Step);e=Math.Min(c.End,(last+1)*Step+0.35);}
             // Whisper often starts a line a little after the voice does. If speech is already going at the
             // line's start, walk back (up to 0.6 s, never into the previous line) to where it began.
             if(first>=0&&first<=a+1){
                 double floorT=i>0?tidy[^1].End:0;
                 int k=first,stop=Math.Max(0,(int)Math.Ceiling(Math.Max(floorT,c.Start-0.6)/Step));
                 while(k-1>=stop&&loud[k-1])k--;
-                if(k<first)s=Math.Max(floorT,k*Step-0.05);
+                if(k<first)s=Math.Max(floorT,k*Step);
             }
+            // The voice comes first: the text follows 0.4 s after the speech starts (as preferred), but a
+            // line always keeps at least 0.8 s on screen.
+            if(first>=0)s=Math.Min(s+0.4,Math.Max(s,e-0.8));
             double read=Math.Max(1.5,c.Text.Length/10.0+1.5);
             e=Math.Min(e,s+read);
             e=Math.Max(e,Math.Min(c.End,s+0.8));

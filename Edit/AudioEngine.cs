@@ -161,11 +161,13 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
     // Mixer thread: fill the sound card's buffer.
     bool playThreadBoost;
     public static double MaxGap,MaxMix;static long lastRead;
+    // Test hook: sees every mixed buffer handed to the sound card.
+    public static Action<float[],int,int>? Tap;
     public int Read(float[] buffer,int offset,int count){
         long now=System.Diagnostics.Stopwatch.GetTimestamp();
         if(lastRead!=0)MaxGap=Math.Max(MaxGap,(now-lastRead)*1000.0/System.Diagnostics.Stopwatch.Frequency);
         lastRead=now;
-        try{return Mix(buffer,offset,count);}
+        try{int n=Mix(buffer,offset,count);Tap?.Invoke(buffer,offset,n);return n;}
         finally{MaxMix=Math.Max(MaxMix,(System.Diagnostics.Stopwatch.GetTimestamp()-now)*1000.0/System.Diagnostics.Stopwatch.Frequency);}
     }
     int Mix(float[] buffer,int offset,int count){
@@ -183,7 +185,10 @@ sealed class AudioEngine : IDisposable, ISampleProvider {
                 sources[c.Id]=new Source(c,m,Math.Max(t0,c.Start),rate);
             }
             foreach(var (id,s) in sources.ToList())if(s.Clip.End<t0){s.Dispose();sources.Remove(id);}
-            Array.Clear(buffer,offset,count);
+            // NAudio hands us a byte[] disguised as float[] (WaveBuffer), so Array.Clear would wipe only
+            // count bytes, a quarter of the buffer, leaving the last chunk's sound to be mixed in again:
+            // a click at every chunk boundary. Clear element by element.
+            for(int i=0;i<count;i++)buffer[offset+i]=0;
             double master=p==null||p.MasterMuted?0:Editor.DbToGain(p.MasterVolumeDb);
             float ml=0,mr=0;
             var trackPeak=new Dictionary<string,(float l,float r)>();

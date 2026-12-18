@@ -31,7 +31,7 @@ sealed class Playback : IDisposable {
         editor.Changed+=what=>{
             if(what=="playhead"&&!advancing){
                 // Moved by hand: while playing, restart sound and pictures from there; paused, decode a still soon.
-                if(Playing){Restart();}
+                if(Playing){Log("restart: playhead moved by "+new StackTrace().GetFrame(3)?.GetMethod()?.Name);Restart();}
                 else{stillDue=Environment.TickCount64+40;}
             }
             if(what is "project" or "tracks"){
@@ -42,9 +42,20 @@ sealed class Playback : IDisposable {
         };
     }
     public double Total=>editor.TotalDuration;
+    // Playback diagnostics, once a second while playing: %LOCALAPPDATA%\Frameway\editor-playback.log (last 400 lines).
+    long nextLog;
+    static readonly string LogFile=Path.Combine(Media.Root,"editor-playback.log");
+    public static void Log(string line){
+        try{
+            var lines=File.Exists(LogFile)?File.ReadAllLines(LogFile).TakeLast(399).ToList():[];
+            lines.Add($"{DateTime.Now:HH:mm:ss.fff} {line}");
+            File.WriteAllLines(LogFile,lines);
+        }catch{}
+    }
 
     public void Play(double rate=1){
         if(Total<=0)return;
+        Log($"play from {editor.Playhead:0.00} at {rate}x");
         if(editor.Playhead>=Total-0.01&&rate>0)editor.SetPlayhead(0);
         Playing=true;Shuttle=rate;Waiting=true;
         Audio.Stop();
@@ -98,6 +109,11 @@ sealed class Playback : IDisposable {
             }
             advancing=true;editor.SetPlayhead(t);advancing=false;
             Sync(t);
+            if(Environment.TickCount64>=nextLog){
+                nextLog=Environment.TickCount64+1000;
+                Log($"t={t:0.00} starved={AudioEngine.Starved} starts={AudioEngine.Starts} maxGapMs={AudioEngine.MaxGap:0} slowestMixMs={AudioEngine.MaxMix:0.0} streams={streams.Count} waiting={Waiting}");
+                AudioEngine.MaxGap=0;AudioEngine.MaxMix=0;
+            }
             Redraw?.Invoke();
             return;
         }

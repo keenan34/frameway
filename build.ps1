@@ -149,8 +149,14 @@ if($Msix){
 
     if($TestSign){
         # Only for trying the package on this PC: Smart App Control still blocks a self-signed package,
-        # and the Store replaces this signature with Microsoft's.
+        # and the Store replaces this signature with Microsoft's. The test copy is named "Frameway (Test version)"
+        # so it can't be mistaken for the Store release; Setup\Frameway.msix stays clean for upload.
         $signtool=SdkTool 'signtool.exe'
+        $manifestPath=Join-Path $pkg 'AppxManifest.xml'
+        [IO.File]::WriteAllText($manifestPath,$manifest.Replace('<DisplayName>Frameway</DisplayName>','<DisplayName>Frameway (Test version)</DisplayName>').Replace('DisplayName="Frameway"','DisplayName="Frameway (Test version)"'),(New-Object Text.UTF8Encoding $false))
+        $msixFile=Join-Path $PSScriptRoot 'Setup\Frameway-test.msix'
+        & $makeappx pack /d $pkg /p $msixFile /o|Out-Null
+        if($LASTEXITCODE -ne 0){throw 'makeappx could not build the test package.'}
         $cert=Get-ChildItem Cert:\CurrentUser\My|Where-Object{$_.Subject -eq $id.publisher -and $_.NotAfter -gt (Get-Date)}|Select-Object -First 1
         if(-not $cert){
             $cert=New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -FriendlyName 'Frameway test signing' `
@@ -160,12 +166,12 @@ if($Msix){
         if($LASTEXITCODE -ne 0){throw 'signtool could not sign the test package.'}
         $cer=Join-Path $PSScriptRoot 'Setup\Frameway-test.cer'
         Export-Certificate -Cert $cert -FilePath $cer|Out-Null
-        Write-Host '  signed with a test certificate; to install it, trust Setup\Frameway-test.cer once (admin PowerShell):'
+        Write-Host '  Setup\Frameway-test.msix, signed with a test certificate; to install it, trust Setup\Frameway-test.cer once (admin PowerShell):'
         Write-Host "    Import-Certificate -FilePath '$cer' -CertStoreLocation Cert:\LocalMachine\TrustedPeople"
     }
 }
 
 $next=@('Run Release\Frameway.exe')
 if($Installer){$next+='install Setup\Frameway-Setup.msi'}
-if($Msix){$next+=$(if($TestSign){'install Setup\Frameway.msix'}else{'upload Setup\Frameway.msix in Partner Center'})}
+if($Msix){$next+='upload Setup\Frameway.msix in Partner Center';if($TestSign){$next+='install Setup\Frameway-test.msix'}}
 Write-Host "`nDone. $($next -join ', or ')." -ForegroundColor Green

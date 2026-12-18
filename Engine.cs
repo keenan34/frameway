@@ -109,9 +109,11 @@ static class Media {
         if(Path.GetFileName(path).StartsWith("._"))return false;
         try{return (File.GetAttributes(path)&(FileAttributes.Hidden|FileAttributes.System))==0;}catch{return false;}
     }
-    public static string Id(string path){
+    public static string Id(string path)=>Id(path,path);
+    // name: what identifies the file in the key; path: where to read its modified time.
+    public static string Id(string name,string path){
         var f=new FileInfo(path);
-        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(path+f.LastWriteTimeUtc.Ticks)));
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(name+f.LastWriteTimeUtc.Ticks)));
     }
     public static Process Run(params string[] args){
         var bundled=Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");

@@ -18,7 +18,14 @@ partial class Viewer {
     static string ModelPath=>Path.Combine(ModelDir,ModelName);
     static string WhisperCli=>Path.Combine(WhisperDir,"whisper-cli.exe");
     static bool Nvidia=>File.Exists(Path.Combine(Environment.SystemDirectory,"nvcuda.dll"));
-    static string CaptionPath(string file)=>Path.Combine(CaptionDir,Media.Id(file)+".srt");
+    // Keyed by the file's full path in any capitalization (Open with and the explorer can spell it
+    // differently) and its modified time. Captions saved under the older, case-sensitive key still load.
+    static string CaptionPath(string file){
+        var full=Path.GetFullPath(file);
+        var key=Path.Combine(CaptionDir,Media.Id(full.ToUpperInvariant(),full)+".srt");
+        if(!File.Exists(key)){var old=Path.Combine(CaptionDir,Media.Id(file)+".srt");if(File.Exists(old))try{File.Move(old,key);}catch{return old;}}
+        return key;
+    }
     string captionStatus="";
     int captionLift=-1;
     CancellationTokenSource? captionCancel;

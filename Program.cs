@@ -195,6 +195,7 @@ partial class Viewer:Form {
         wanted.Clear();gallery=false;hidden=false;index=i;loaded=false;proxy=useProxy;error="";resolution="";
         duration=time=zoom=rotation=0;shownAt=Now;nextStats=0;lastMove=Now;
         pathPlaying=proxy?ProxyPath:FileNow;
+        if(info)Stats();
         Text=Path.GetFileName(FileNow)+" – "+Media.Name;
         prefs.Recent.Remove(FileNow);prefs.Recent.Insert(0,FileNow);
         if(prefs.Recent.Count>16)prefs.Recent.RemoveAt(16);
@@ -394,10 +395,13 @@ partial class Viewer:Form {
         }
         mp.Cmd("osd-overlay","5","ass-events",ass,Math.Max(1,mp.Num("osd-width")).ToString(),Math.Max(1,mp.Num("osd-height")).ToString(),"1");
     }
+    // Also called as soon as another file is picked (before it loads), with blanks for what mpv hasn't
+    // read yet, so the card already has the new file's rows instead of resizing half a second later.
     void Stats(){
-        if(!loaded)return;
-        var rows=new List<(string,string)>{("Resolution",resolution),("Format",mp.Get("video-format").ToUpperInvariant())};
-        if(!photo){
+        if(index<0||mp==null)return;
+        var rows=new List<(string,string)>{("Resolution",resolution),("Format",loaded?mp.Get("video-format").ToUpperInvariant():"")};
+        if(!photo&&!loaded)foreach(var r in new[]{"Pixel format","Frame rate","Bitrate","Decoder","Dropped frames"})rows.Add((r,""));
+        else if(!photo){
             var dec=mp.Get("hwdec-current");
             rows.Add(("Pixel format",mp.Get("video-params/pixelformat")));
             rows.Add(("Frame rate",$"{mp.Num("container-fps"):0.##} fps"));

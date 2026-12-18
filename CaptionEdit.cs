@@ -32,28 +32,41 @@ partial class Viewer {
         File.WriteAllText(path,sb.ToString(),new UTF8Encoding(false));
     }
     static string TightMark(string srt)=>srt+".tight";
+    // Whisper's own timings, kept so the trimming can be retuned without making the captions again.
+    static string Original(string srt)=>srt+".whisper";
+    // Raise when the trimming rules change: captions trimmed by an older version are trimmed again.
+    const string TrimVersion="2";
 
     // Whisper stretches each line until the next one starts, so text stayed up through silence. Trim every
     // line to the speech inside it, from the sound's loudness every 50 ms (a quarter second of leeway at
     // the start, a third at the end), and cap how long a line stays up at a relaxed reading pace.
     async Task Tighten(string media,string srt){
-        if(!File.Exists(srt)||File.Exists(TightMark(srt)))return;
+        if(!File.Exists(srt))return;
+        var mark=TightMark(srt);
+        // Already trimmed by these rules, or edited by hand (then the timings are yours to keep).
+        if(File.Exists(mark)&&File.ReadAllText(mark).Trim() is TrimVersion or "edited")return;
+        // First trim: keep Whisper's timings. (Captions trimmed by version 1 have no copy; their
+        // lines only got shorter, so starting again from them is still safe.)
+        if(!File.Exists(Original(srt)))File.Copy(srt,Original(srt));
         var env=await Task.Run(()=>Envelope(media));
         if(env.Length==0)return;
         var sorted=env.OrderBy(v=>v).ToArray();
         double floor=sorted.Length>0?sorted[(int)(sorted.Length*0.2)]:0.001;
-        double thr=Math.Max(floor*2.5,0.003); // about 8 dB over the quiet parts, never below -50 dBFS
+        double thr=Math.Max(floor*3.5,0.004); // about 11 dB over the room's own noise, never below -48 dBFS
         const double Step=0.05;
-        var cues=ReadSrt(srt);
+        var cues=ReadSrt(Original(srt));
+        // Speech means at least three loud windows in a row (0.15 s): a single bump or click doesn't count.
+        var loud=new bool[env.Length];
+        for(int k=0;k+2<env.Length;k++)if(env[k]>thr&&env[k+1]>thr&&env[k+2]>thr)loud[k]=loud[k+1]=loud[k+2]=true;
         var tidy=new List<Cue>();
         for(int i=0;i<cues.Count;i++){
             var c=cues[i];
             // Windows inside the line only: the one at its end belongs to the next line, which often starts right there.
             int a=(int)(c.Start/Step),b=Math.Min(env.Length-1,(int)Math.Ceiling(c.End/Step-1e-9)-1);
             int first=-1,last=-1;
-            for(int k=Math.Max(0,a);k<=b;k++)if(env[k]>thr){if(first<0)first=k;last=k;}
+            for(int k=Math.Max(0,a);k<=b;k++)if(loud[k]){if(first<0)first=k;last=k;}
             double s=c.Start,e=c.End;
-            if(first>=0){s=Math.Max(c.Start,first*Step-0.25);e=Math.Min(c.End,(last+1)*Step+0.35);}
+            if(first>=0){s=Math.Max(c.Start,first*Step-0.1);e=Math.Min(c.End,(last+1)*Step+0.35);}
             double read=Math.Max(1.5,c.Text.Length/10.0+1.5);
             e=Math.Min(e,s+read);
             e=Math.Max(e,Math.Min(c.End,s+0.8));
@@ -61,7 +74,7 @@ partial class Viewer {
             tidy.Add(c with{Start=s,End=e});
         }
         WriteSrt(srt,tidy);
-        File.WriteAllText(TightMark(srt),"");
+        File.WriteAllText(mark,TrimVersion);
     }
     // RMS loudness per 50 ms of the file's sound (mono, 8 kHz).
     static double[] Envelope(string media){
@@ -97,6 +110,7 @@ partial class Viewer {
         if(prompt.ShowDialog()!=true)return;
         cues[i]=c with{Text=prompt.Value};
         WriteSrt(srt,cues);
+        File.WriteAllText(TightMark(srt),"edited");
         mp.Cmd("sub-reload");
         Tell("Caption updated");
     }
@@ -107,7 +121,7 @@ partial class Viewer {
         var srt=CaptionPath(FileNow);
         captionWatch?.Dispose();
         captionWatch=new FileSystemWatcher(Path.GetDirectoryName(srt)!,Path.GetFileName(srt)){NotifyFilter=NotifyFilters.LastWrite|NotifyFilters.Size,EnableRaisingEvents=true};
-        captionWatch.Changed+=(_,_)=>BeginInvoke(()=>{if(!closing&&mp!=null&&HasCaptions&&CaptionPath(FileNow)==srt){mp.Cmd("sub-reload");Tell("Captions reloaded");}});
+        captionWatch.Changed+=(_,_)=>BeginInvoke(()=>{if(!closing&&mp!=null&&HasCaptions&&CaptionPath(FileNow)==srt){try{File.WriteAllText(TightMark(srt),"edited");}catch{}mp.Cmd("sub-reload");Tell("Captions reloaded");}});
         try{Process.Start(new ProcessStartInfo("notepad.exe",$"\"{srt}\""){UseShellExecute=true});}
         catch(Exception ex){Tell("Can't open the captions file: "+ex.Message);}
     }

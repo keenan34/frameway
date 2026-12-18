@@ -64,7 +64,7 @@ partial class Viewer {
 
     async void MakeCaptions(bool again){
         var file=FileNow;var srt=CaptionPath(file);
-        if(again){try{File.Delete(srt);File.Delete(TightMark(srt));}catch{}if(FileNow==file)captioned=false;}
+        if(again){try{File.Delete(srt);File.Delete(TightMark(srt));File.Delete(Original(srt));}catch{}if(FileNow==file)captioned=false;}
         captionCancel=new CancellationTokenSource();var token=captionCancel.Token;
         try{
             Directory.CreateDirectory(CaptionDir);

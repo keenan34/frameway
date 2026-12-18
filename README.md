@@ -35,6 +35,10 @@ Built with .NET 8, the [mpv](https://mpv.io) engine, [FFmpeg](https://ffmpeg.org
 
 **Also:** save a frame as a JPEG of at most 2 MB, favorites, subtitle and audio track selection, review proxies for heavy footage, and file associations that keep Windows' own type names (“MP4 Video”, not “Frameway Video”).
 
+## Microsoft Store
+
+Frameway is on the Microsoft Store as [Frameway](https://apps.microsoft.com/detail/9PDFJ66X0STV) (Store ID `9PDFJ66X0STV`). The Store version is signed by Microsoft, so it installs and runs with Smart App Control on, and it updates itself. Its captions run on any graphics card with Vulkan (NVIDIA, AMD or Intel), with FFmpeg on the CPU as the fallback.
+
 ## Build it yourself
 
 You need **Windows 10 or 11 (x64)**, the **[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)** and **[Git](https://git-scm.com)**. Then, in PowerShell:
@@ -56,6 +60,14 @@ To build the installer too:
 
 That creates `Setup\Frameway-Setup.msi`, a per-user install (no administrator rights needed) with Start menu and desktop shortcuts and file associations for common photo and video formats. Open Windows Settings > Apps > Default apps if you want Frameway to be the default player.
 
+To build the Microsoft Store package (needs the [Windows SDK](https://developer.microsoft.com/windows/downloads/windows-sdk/) for `makeappx` and `makepri`):
+
+```powershell
+.\build.ps1 -Msix
+```
+
+That creates `Setup\Frameway.msix` with the identity in `Package\identity.json`, ready to upload in Partner Center, which signs it. The listing text and submission notes are in `Package\Store\`. Add `-TestSign` to sign it with a local test certificate so you can install it yourself (with Smart App Control off).
+
 If PowerShell refuses to run the script, allow local scripts for this session first:
 
 ```powershell
@@ -64,7 +76,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 
 ### Smart App Control
 
-Builds you make yourself are not code-signed. If **Smart App Control** is on (Windows Security > App & browser control), Windows will block them, because it only allows signed apps or apps it has seen on many PCs. Either turn Smart App Control off, or wait for a signed release.
+Builds you make yourself are not code-signed. If **Smart App Control** is on (Windows Security > App & browser control), Windows will block them, because it only allows signed apps or apps it has seen on many PCs. Either install Frameway from the Microsoft Store instead, or turn Smart App Control off.
 
 ## Keyboard shortcuts
 
@@ -123,6 +135,8 @@ Your original files are never modified.
 | `Engine.cs` | The mpv wrapper and the built-in V-Log LUT |
 | `UI\` | WPF views, theme and controls (Windows 11 Fluent style) |
 | `Installer.wxs` | WiX installer definition |
+| `Package\` | Microsoft Store package: manifest, logos, identity and listing text |
+| `GpuCaptions\` | Vulkan caption helper (Whisper.net), bundled in the Store package |
 | `Check.cs`, `MakeSamples.ps1` | Self-test mode (`Frameway.exe --test <folder>`) and synthetic test clips |
 
 ## Credits

@@ -10,7 +10,10 @@ namespace Frameway;
 partial class Viewer {
     const string ModelName="ggml-large-v3-turbo-q5_0.bin";
     const string ModelUrl="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"+ModelName;
+#if !FRAMEWAY_STORE
+    // Store builds never download code (Store policy 10.2.2); they bundle the Vulkan helper instead.
     const string GpuUrl="https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-win-cuda-12.4.0-x64.zip";
+#endif
     static readonly string ModelDir=Path.Combine(Media.Root,"Models"),WhisperDir=Path.Combine(Media.Root,"Whisper"),CaptionDir=Path.Combine(Media.Root,"Captions");
     static string ModelPath=>Path.Combine(ModelDir,ModelName);
     static string WhisperCli=>Path.Combine(WhisperDir,"whisper-cli.exe");
@@ -56,7 +59,7 @@ partial class Viewer {
             Directory.CreateDirectory(CaptionDir);
             if(!File.Exists(ModelPath))await Download(ModelUrl,ModelPath,"Downloading speech model",token);
             bool made=false;
-#if FRAMEWAY_DEV
+#if FRAMEWAY_DEV || FRAMEWAY_STORE
             var log=Path.Combine(Media.Root,"caption-engine.log");
             File.WriteAllText(log,$"{DateTimeOffset.Now:u} Starting GPU captions\n");
             try{made=await OnGpu(file,srt,token);}
@@ -83,7 +86,7 @@ partial class Viewer {
             if(!made||!File.Exists(srt)){Tell("Captions could not be made for this file");return;}
             prefs.Captions=true;Save();
             if(FileNow==file){captioned=true;LoadCaptions();
-#if FRAMEWAY_DEV
+#if FRAMEWAY_DEV || FRAMEWAY_STORE
                 Tell(usedGpu?"Captions ready · GPU (Vulkan)":"Captions ready · CPU fallback");
 #else
                 Tell("Captions ready");
@@ -107,10 +110,14 @@ partial class Viewer {
                 token.ThrowIfCancellationRequested();
                 if(a.ExitCode!=0||!File.Exists(wav))return false; // e.g. a clip without sound
             }
-#if FRAMEWAY_DEV
-            var helper=Path.Combine(AppContext.BaseDirectory,"GpuCaptions","GpuCaptions.dll");
-            var info=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(helper)!};
-            foreach(var x in new[]{helper,ModelPath,wav,srt})info.ArgumentList.Add(x);
+#if FRAMEWAY_DEV || FRAMEWAY_STORE
+            // The Store package bundles a self-contained GpuCaptions.exe; Frameway Dev runs GpuCaptions.dll on its own dotnet host.
+            var helper=Path.Combine(AppContext.BaseDirectory,"GpuCaptions","GpuCaptions.exe");
+            bool hosted=!File.Exists(helper);
+            if(hosted)helper=Path.ChangeExtension(helper,".dll");
+            var info=new ProcessStartInfo(hosted?Environment.ProcessPath!:helper){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Path.GetDirectoryName(helper)!};
+            if(hosted)info.ArgumentList.Add(helper);
+            foreach(var x in new[]{ModelPath,wav,srt})info.ArgumentList.Add(x);
             bool active=false;
 #else
             var info=new ProcessStartInfo(WhisperCli){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=WhisperDir};
@@ -123,7 +130,7 @@ partial class Viewer {
             var output=p.StandardOutput.ReadToEndAsync();
             string? line;
             while((line=await p.StandardError.ReadLineAsync())!=null){
-#if FRAMEWAY_DEV
+#if FRAMEWAY_DEV || FRAMEWAY_STORE
                 if(line.Contains("using Vulkan")&&line.Contains("backend")){
                     active=true;Status("Making captions on GPU (Vulkan)…");
                 }
@@ -138,7 +145,7 @@ partial class Viewer {
             }
             await output;await p.WaitForExitAsync();
             token.ThrowIfCancellationRequested();
-#if FRAMEWAY_DEV
+#if FRAMEWAY_DEV || FRAMEWAY_STORE
             File.AppendAllText(Path.Combine(Media.Root,"caption-engine.log"),$"Exit {p.ExitCode}, GPU active: {active}\n");
             return active&&p.ExitCode==0&&File.Exists(srt)&&new FileInfo(srt).Length>0;
 #else
@@ -187,6 +194,7 @@ partial class Viewer {
         }
         File.Move(part,path,true);
     }
+#if !FRAMEWAY_STORE
     // The release zip keeps its files under Release\; only those are needed.
     static void Unpack(string zip){
         Directory.CreateDirectory(WhisperDir);
@@ -196,6 +204,7 @@ partial class Viewer {
             e.ExtractToFile(Path.Combine(WhisperDir,e.Name),true);
         }
     }
+#endif
     // Hollywood standard by default: white Arial with a thin black outline and soft shadow, no box,
     // bottom center (as in Netflix-style subtitles). The dark box is the Live Captions look.
     // Caption size in mpv's units (a 720-line frame), so it scales with the window: 20 is tiny, 100 is huge.

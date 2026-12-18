@@ -33,3 +33,6 @@ Frameway - old browser version.lnk
 check.cjs
 *.pending
 README.txt
+Package/out/
+*.msix
+*.cer

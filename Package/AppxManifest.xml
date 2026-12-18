@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Template: build.ps1 -Msix fills the $...$ tokens from Package\identity.json and the csproj <Version>. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+
+  <Identity Name="$Name$" Publisher="$Publisher$" Version="$Version$" ProcessorArchitecture="x64"/>
+
+  <Properties>
+    <DisplayName>Frameway</DisplayName>
+    <PublisherDisplayName>$PublisherDisplayName$</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>A fast Windows 11 player for photos and big camera footage.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="Frameway" Executable="Frameway.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Frameway"
+        Description="A fast Windows 11 player for photos and big camera footage."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png"/>
+      </uap:VisualElements>
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-mp4"><uap:DisplayName>MP4 Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.mp4</uap:FileType><uap:FileType>.m4v</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-quicktime"><uap:DisplayName>QuickTime Movie</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.mov</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-mkv"><uap:DisplayName>MKV Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.mkv</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-webm"><uap:DisplayName>WEBM Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.webm</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-avi"><uap:DisplayName>AVI Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.avi</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-avchd"><uap:DisplayName>AVCHD Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.mts</uap:FileType><uap:FileType>.m2ts</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-mpeg"><uap:DisplayName>MPEG Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.mpg</uap:FileType><uap:FileType>.mpeg</uap:FileType><uap:FileType>.m2v</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-wmv"><uap:DisplayName>Windows Media Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.wmv</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-flv"><uap:DisplayName>Flash Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.flv</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-ts"><uap:DisplayName>MPEG-TS Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.ts</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-mxf"><uap:DisplayName>MXF Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.mxf</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-vob"><uap:DisplayName>DVD Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.vob</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-3gp"><uap:DisplayName>3GP Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.3gp</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-ogv"><uap:DisplayName>OGG Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.ogv</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="video-hevc"><uap:DisplayName>HEVC Video</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.h265</uap:FileType><uap:FileType>.hevc</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-jpeg"><uap:DisplayName>JPEG Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.jpg</uap:FileType><uap:FileType>.jpeg</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-png"><uap:DisplayName>PNG Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.png</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-bmp"><uap:DisplayName>Bitmap Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.bmp</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-webp"><uap:DisplayName>WebP Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.webp</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-gif"><uap:DisplayName>GIF Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.gif</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-tiff"><uap:DisplayName>TIFF Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.tif</uap:FileType><uap:FileType>.tiff</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-avif"><uap:DisplayName>AVIF Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.avif</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-jxl"><uap:DisplayName>JPEG XL Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.jxl</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation"><uap:FileTypeAssociation Name="image-heif"><uap:DisplayName>HEIF Image</uap:DisplayName><uap:SupportedFileTypes><uap:FileType>.heic</uap:FileType><uap:FileType>.heif</uap:FileType></uap:SupportedFileTypes></uap:FileTypeAssociation></uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient"/>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>

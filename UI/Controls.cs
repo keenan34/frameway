@@ -171,6 +171,29 @@ public sealed class Flyout {
         };
         menu.Items.Add(i);return this;
     }
+    // A choice that can also be taken off the list (loaded LUTs): an × shows while the row is hovered and
+    // removes it without closing the menu. If it was the checked one, the group's first choice takes over.
+    public Flyout Removable(string group,string text,Action act,bool check,string hint,Action remove){
+        Choice(group,text,act,check);
+        var item=(System.Windows.Controls.MenuItem)menu.Items[^1];
+        var x=new IconButton{Content="\uE711",FontSize=10,Width=24,Height=24,Margin=new Thickness(0,-4,-8,-4),Opacity=0,
+            HorizontalAlignment=System.Windows.HorizontalAlignment.Right,VerticalAlignment=System.Windows.VerticalAlignment.Center,Focusable=false};
+        Hint.SetText(x,hint);
+        var row=new System.Windows.Controls.Grid();
+        row.Children.Add(new TextBlock{Text=text,Margin=new Thickness(0,0,36,0),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
+        row.Children.Add(x);
+        item.Header=row;
+        item.MouseEnter+=(_,_)=>x.Opacity=1;
+        item.MouseLeave+=(_,_)=>x.Opacity=0;
+        x.Click+=(_,e)=>{
+            e.Handled=true;Hint.Close();
+            bool was=item.IsChecked;
+            menu.Items.Remove(item);
+            if(was&&menu.Items.OfType<System.Windows.Controls.MenuItem>().FirstOrDefault(o=>Equals(o.Tag,group)) is {} first)first.IsChecked=true;
+            remove();
+        };
+        return this;
+    }
     // A slider row inside the menu (caption size): drag or scroll it; the menu stays open.
     public Flyout Slider(string label,double value,Func<double,string> text,Action<double,bool> moved,double step=0){
         var name=new TextBlock{Text=label,Width=52,VerticalAlignment=VerticalAlignment.Center};

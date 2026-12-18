@@ -396,6 +396,13 @@ partial class Viewer:Form {
         if(lut&&!photo&&mp!=null&&(final||changed&&Now>=nextMix)){nextMix=Now+120;mp.Set("image-lut",LutFile());}
         if(final)Save();
     }
+    // Takes a LUT off the Color menu; the .cube file itself is left alone. If it was the look in use, the look goes to None.
+    void ForgetLut(string path){
+        prefs.Luts.RemoveAll(l=>l.Equals(path,StringComparison.OrdinalIgnoreCase));
+        if(path.Equals(prefs.Lut,StringComparison.OrdinalIgnoreCase)){prefs.Lut="";if(lut)Recolor();else Save();}
+        else Save();
+        Tell("Removed "+Path.GetFileNameWithoutExtension(path)+" from the list");
+    }
     void UseLut(string path){
         prefs.Luts.RemoveAll(l=>l.Equals(path,StringComparison.OrdinalIgnoreCase));
         if(path!="")prefs.Luts.Insert(0,path);

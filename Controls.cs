@@ -61,7 +61,8 @@ partial class Viewer {
         m.Separator().Header("Look LUT");
         m.Choice("look","None",()=>{prefs.Lut="";Recolor();},LookLut==null);
         foreach(var cube in prefs.Luts.Where(File.Exists).ToArray())
-            m.Choice("look",Path.GetFileNameWithoutExtension(cube),()=>UseLut(cube),cube.Equals(LookLut,StringComparison.OrdinalIgnoreCase));
+            m.Removable("look",Path.GetFileNameWithoutExtension(cube),()=>UseLut(cube),cube.Equals(LookLut,StringComparison.OrdinalIgnoreCase),
+                "Remove from this list (the file stays on your PC)",()=>ForgetLut(cube));
         m.Item("Load .cube LUT…",()=>{
             using var d=new OpenFileDialog{Filter="3D LUT|*.cube"};
             if(Ask(d)==DialogResult.OK)UseLut(d.FileName);

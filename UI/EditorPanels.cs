@@ -158,6 +158,20 @@ public partial class EditorView {
         }
         if(c.Visual){
             Section("Picture");
+            if(c.Type is "video" or "image"){
+                var row=new Grid{Height=34};
+                row.Children.Add(Label("Rotation"));
+                var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
+                var value=Label($"{c.Rotation}°",12,"TextPrimary");value.Margin=new Thickness(0,0,10,0);
+                var left=new IconButton{Content="\uE7AD",Width=30,Height=28,FontSize=13,RenderTransformOrigin=new Point(.5,.5),RenderTransform=new ScaleTransform(-1,1)};
+                var right=new IconButton{Content="\uE7AD",Width=30,Height=28,FontSize=13};
+                Hint.SetText(left,"Rotate left 90°");Hint.SetText(right,"Rotate right 90°");
+                left.Click+=(_,_)=>{Editor.PushHistory();Change(c,x=>x.Rotation=(x.Rotation+270)%360);Panel();};
+                right.Click+=(_,_)=>{Editor.PushHistory();Change(c,x=>x.Rotation=(x.Rotation+90)%360);Panel();};
+                buttons.Children.Add(value);buttons.Children.Add(left);buttons.Children.Add(right);
+                row.Children.Add(buttons);
+                Side.Children.Add(row);
+            }
             Slider("Opacity",c.Opacity,0,1,Pct,v=>Change(c,x=>x.Opacity=v),0.01,1);
             if(c.Type!="title")Slider("Scale",c.Scale==0?1:c.Scale,0.1,4,Pct,v=>Change(c,x=>x.Scale=v),0.01,1);
             Slider("Position X",c.PosX,-100,100,v=>$"{v:0}%",v=>Change(c,x=>x.PosX=v),1,0);

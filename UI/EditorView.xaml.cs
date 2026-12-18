@@ -118,7 +118,8 @@ public partial class EditorView:UserControl {
     // ── Opening ──
     // Starts a new sequence with this file on it (or empty), the sequence matching the clip, the
     // playhead where the player was, and Media listing the folder's files.
-    public async Task Start(string? file,double at,IEnumerable<string> folder){
+    // rotation: the turn set in the player, given to the clip so it opens the way you were watching it.
+    public async Task Start(string? file,double at,IEnumerable<string> folder,int rotation=0){
         Playback.Pause();
         SaveProject();
         if(file!=null)file=Path.GetFullPath(file);
@@ -133,7 +134,8 @@ public partial class EditorView:UserControl {
         Editor.Project.Name=Unique(name);
         if(file!=null&&await Probe(file) is {} media){
             if(media.HasVideo&&media.Width>0)Editor.SetResolution(media.Width,media.Height,media.Fps);
-            Editor.AddToTimeline(media,"V1",0);
+            var made=Editor.AddToTimeline(media,"V1",0);
+            foreach(var c in made)if(c.Visual)c.Rotation=rotation;
             Editor.Select([]);
             Editor.SetPlayhead(Math.Clamp(at,0,media.Duration));
         }

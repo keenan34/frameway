@@ -193,14 +193,14 @@ partial class Viewer:Form {
         if(i<0||i>=files.Length)return;
         launching=false;captioned=false;
         wanted.Clear();gallery=false;hidden=false;index=i;loaded=false;proxy=useProxy;error="";resolution="";
-        duration=time=zoom=rotation=0;shownAt=Now;nextStats=0;lastMove=Now;
+        duration=time=zoom=0; // rotation carries on to the next itemshownAt=Now;nextStats=0;lastMove=Now;
         pathPlaying=proxy?ProxyPath:FileNow;
         if(info)Stats();
         Text=Path.GetFileName(FileNow)+" – "+Media.Name;
         prefs.Recent.Remove(FileNow);prefs.Recent.Insert(0,FileNow);
         if(prefs.Recent.Count>16)prefs.Recent.RemoveAt(16);
         LayoutPlayer();
-        mp.Set("video-zoom",0);mp.Set("video-rotate",0);
+        mp.Set("video-zoom",0);mp.Set("video-rotate",rotation);
         mp.Set("video-pan-x",0);mp.Set("video-pan-y",0);
         mp.Set("video-aspect-override","no");
         mp.Set("image-lut",lut&&!photo?LutFile():"");

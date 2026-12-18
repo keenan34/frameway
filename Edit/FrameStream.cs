@@ -29,7 +29,7 @@ sealed class FrameStream : IDisposable {
     Process? process;
 
     public static string KeyOf(Clip clip,double rate)=>string.Join('/',clip.MediaId,clip.Start,clip.SourceIn,clip.Duration,clip.Speed,
-        clip.Conversion,clip.Lut,System.Text.Json.JsonSerializer.Serialize(clip.Grade,Editor.Json),rate);
+        clip.Conversion,clip.Lut,clip.Rotation,System.Text.Json.JsonSerializer.Serialize(clip.Grade,Editor.Json),rate);
 
     public FrameStream(Clip clip,MediaItem media,double time,double rate){
         Key=KeyOf(clip,rate);
@@ -45,7 +45,7 @@ sealed class FrameStream : IDisposable {
         double span=Math.Max(1/mfps,clip.SourceIn+clip.Duration*Speed-aligned);
         if(media.Duration>0)span=Math.Min(span,Math.Max(1/mfps,media.Duration-aligned));
         // Size after the file's rotation (FFmpeg turns the picture upright before our filters).
-        bool turned=Math.Abs(media.Rotation)%180==90;
+        bool turned=(Math.Abs(media.Rotation)+clip.Rotation)%180==90;
         double w=turned?media.Height:media.Width,h=turned?media.Width:media.Height;
         if(w<=0||h<=0){w=1920;h=1080;}
         double scale=Math.Min(1,MaxSide/Math.Max(w,h));
@@ -57,6 +57,8 @@ sealed class FrameStream : IDisposable {
             filters.Add("fps=fps="+Fps.ToString(CultureInfo.InvariantCulture)+":start_time=0:round=up");
             limit=Math.Max(1,(int)Math.Ceiling(span*Fps-1e-6));
         }
+        // The clip's own rotation first; the size above already accounts for it.
+        if(Exporter.Turn(clip.Rotation) is {} turn)filters.Add(turn);
         filters.Add($"scale={Width}:{Height}:flags=bilinear");
         filters.AddRange(Grade.Filters(clip));
         filters.Add("format=bgra");

@@ -26,6 +26,8 @@ static class Exporter {
     static double Round(double v)=>Math.Floor(v+0.5);
     static double Clamp(double v,double min,double max)=>Math.Max(min,Math.Min(max,v));
 
+    // FFmpeg filters for a clockwise quarter-turn rotation, or null for none.
+    public static string? Turn(int rotation)=>(((rotation%360)+360)%360) switch{90=>"transpose=clock",180=>"hflip,vflip",270=>"transpose=cclock",_=>null};
     public static List<string> AtempoChain(double speed){
         double s=Clamp(double.IsFinite(speed)&&speed!=0?speed:1,0.25,4);
         var filters=new List<string>();
@@ -115,6 +117,7 @@ static class Exporter {
                 var f=new List<string>();
                 if(clip.Type=="image"||m.Kind=="image")f.Add($"loop=loop=-1:size=1:start=0,trim=duration={F3(dur)},setpts=PTS-STARTPTS,fps={N(fps)}");
                 else f.Add($"trim=start={F3(sourceIn)}:end={F3(sourceOut)},setpts=(PTS-STARTPTS)/{F4(speed)},fps={N(fps)}");
+                if(Turn(clip.Rotation) is {} turn)f.Add(turn);
                 var crop=clip.Crop??new Crop();
                 double cT=Clamp(crop.Top,0,45)/100,cB=Clamp(crop.Bottom,0,45)/100,cL=Clamp(crop.Left,0,45)/100,cR=Clamp(crop.Right,0,45)/100;
                 if(cT>0||cB>0||cL>0||cR>0){

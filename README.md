@@ -110,7 +110,7 @@ Builds you make yourself are not code-signed. If **Smart App Control** is on (Wi
 | C | Captions (made the first time) |
 | E | Edit the clip in Frameway Edit |
 | S | Save frame as JPEG |
-| R | Rotate 90° |
+| R / Shift+R | Rotate 90° right / left (stays for the next photos and videos) |
 | Ctrl + wheel, then drag | Zoom and pan |
 | 0 | Fit to window |
 | Ctrl + O | Open files |

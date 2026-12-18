@@ -61,6 +61,8 @@ public sealed class Clip {
     public GradeSettings? Grade{get;set;}
     public string? LutId{get;set;}
     public string? Lut{get;set;}
+    // Quarter turns clockwise (0, 90, 180, 270), on top of the file's own orientation.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int Rotation{get;set;}
     [JsonExtensionData] public Dictionary<string,JsonElement>? Extra{get;set;}
     [JsonIgnore] public double End=>Start+Duration;
     [JsonIgnore] public bool Visual=>Type is "video" or "image" or "title";

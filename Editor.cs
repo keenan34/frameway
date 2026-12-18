@@ -28,7 +28,7 @@ partial class Viewer {
         host.Focus();
         var folder=own?Directory.EnumerateFiles(Path.GetDirectoryName(file!)!).Where(Media.Shown).OrderBy(f=>f,StringComparer.OrdinalIgnoreCase).ToArray()
             :index>=0?files:browseFiles;
-        await editView.Start(file,at,folder);
+        await editView.Start(file,at,folder,rotation);
     }
     void LeaveEdit(){
         if(!editing)return;

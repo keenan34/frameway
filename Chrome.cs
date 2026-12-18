@@ -406,6 +406,7 @@ partial class Viewer {
             case "up":GoUp();break;
             case "sort":Resort((sort+1)%3);break;
             case "edit":Edit();break;
+            case "rotate":Rotate();break;
             case "filter":FilterMenu(at);break;
             case "adjust":ToggleAdjust();break;
             case "adjust-reset":exposure=0;contrast=saturation=0;Strength(100,true);ApplyAdjust();break;

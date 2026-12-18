@@ -80,6 +80,7 @@
                 <ui:IconButton Tag="captions" Click="Act" MouseRightButtonUp="CaptionStyle" Content="&#xE7F0;" IsOn="{Binding CaptionsOn}" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Captions on or off  (C)"/>
                 <ui:IconButton Tag="caption-style" Click="Act" Width="16" FontSize="8" Content="&#xE70D;" Margin="-4,0,2,0" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Make, remake and style captions"/>
                 <ui:IconButton Tag="shot" Click="Act" Content="&#xE722;" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Save frame  (S)"/>
+                <ui:IconButton Tag="rotate" Click="Act" Content="&#xE7AD;" ui:Hint.Text="Rotate 90°, stays for the next items  (R, Shift+R to turn back)"/>
                 <ui:IconButton Tag="edit" Click="Act" Content="&#xE70F;" ui:Hint.Text="Edit  (E)"/>
                 <ui:IconButton Tag="options" Click="Act" Content="&#xE713;" Visibility="{Binding Video, Converter={StaticResource Show}}" ui:Hint.Text="Playback, subtitles and audio"/>
                 <ui:IconButton Tag="pin" Click="Act" Content="&#xE7C4;" IsOn="{Binding Pinned}" ui:Hint.Text="Show clips  (T)"/>

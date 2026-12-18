@@ -76,7 +76,7 @@ partial class Viewer {
         m.Separator().Header("Anamorphic desqueeze");
         foreach(double f in new[]{1,1.33,1.5,1.8,2})m.Item(f==1?"None":f+"×",()=>{squeeze=f;ApplyAspect();},squeeze==f);
         m.Separator();
-        m.Item("Rotate 90°",Rotate,keys:"R");
+        m.Item("Rotate 90°",()=>Rotate(),keys:"R");
         m.Item("Fit to window",()=>Zoom(0),keys:"0");
         ShowMenu(m,at);
     }
@@ -129,7 +129,8 @@ partial class Viewer {
     void ToggleInfo(){info=!info;if(info)Stats();PlaceChrome();Redraw();}
     // The clips button (and T) shows the strip and keeps it with the controls; pressing it again hides it.
     void Strip(){if(StripOpen){prefs.PinStrip=false;peek=false;}else prefs.PinStrip=true;PlaceChrome();Redraw();}
-    void Rotate(){rotation=(rotation+90)%360;mp.Set("video-rotate",rotation);}
+    // The turn stays for the next photos and videos until you turn it back (R four times, or Shift+R).
+    void Rotate(int by=90){rotation=((rotation+by)%360+360)%360;mp.Set("video-rotate",rotation);Tell(rotation==0?"Rotation off":$"Rotated {rotation}°  ·  stays for the next items");}
     void Mute(){muted=!muted;mp.Set("mute",muted?"yes":"no");Redraw();}
     void Frame(bool next){if(!photo&&loaded)mp.Cmd(next?"frame-step":"frame-back-step");}
     // Saved frames are JPEGs of at most 2 MB: mpv writes quality 92 at full resolution, then if that is
@@ -244,7 +245,7 @@ partial class Viewer {
             case Keys.Up:Volume(prefs.Volume+5);Tell($"Volume {prefs.Volume}%");break;case Keys.Down:Volume(prefs.Volume-5);Tell($"Volume {prefs.Volume}%");break;
             case Keys.J:Seek(time-5);break;case Keys.L:Seek(time+5);break;
             case Keys.OemPeriod:Frame(true);break;case Keys.Oemcomma:Frame(false);break;
-            case Keys.S:Snapshot();break;case Keys.I:ToggleInfo();break;case Keys.R:Rotate();break;
+            case Keys.S:Snapshot();break;case Keys.I:ToggleInfo();break;case Keys.R:Rotate();break;case Keys.Shift|Keys.R:Rotate(-90);break;
             case Keys.B:SetLook(!lut);break;case Keys.D0:Zoom(0);break;
             case Keys.A:ToggleAdjust();break;case Keys.OemOpenBrackets:Nudge(-1);break;case Keys.OemCloseBrackets:Nudge(1);break;
             case Keys.C:Captions();break;

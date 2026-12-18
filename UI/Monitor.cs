@@ -54,6 +54,10 @@ sealed class Monitor:FrameworkElement {
         dc.DrawRectangle(Brushes.Black,null,new Rect(RenderSize));
         if(editor==null||playback==null)return;
         var frame=Frame;
+        // Ask for pictures at the size they are shown, in device pixels, in steps of 160 px (960 to 2560).
+        var dpi=VisualTreeHelper.GetDpi(this);
+        int want=(int)Math.Clamp(Math.Ceiling(Math.Max(frame.Width*dpi.DpiScaleX,frame.Height*dpi.DpiScaleY)/160)*160,960,2560);
+        if(double.IsFinite(want)&&want!=FrameStream.MaxSide&&!playback.Playing){FrameStream.MaxSide=want;playback.Refresh();}
         double W=editor.Project.Width,H=editor.Project.Height,k=frame.Width/W;
         double t=editor.Playhead;
         dc.PushClip(new RectangleGeometry(frame));
@@ -74,7 +78,7 @@ sealed class Monitor:FrameworkElement {
                 double fit=Math.Min(W/sw,H/sh)*Math.Clamp(clip.Scale==0?1:clip.Scale,0.1,4);
                 double dw=sw*fit,dh=sh*fit,dx=(W-dw)/2+clip.PosX/100*W,dy=(H-dh)/2+clip.PosY/100*H;
                 var brush=new ImageBrush(bitmap){Viewbox=new Rect(cL,cT,1-cL-cR,1-cT-cB),Stretch=Stretch.Fill};
-                RenderOptions.SetBitmapScalingMode(brush,BitmapScalingMode.Linear);
+                RenderOptions.SetBitmapScalingMode(brush,playback.Playing?BitmapScalingMode.Linear:BitmapScalingMode.HighQuality);
                 dc.DrawRectangle(brush,null,new Rect(frame.X+dx*k,frame.Y+dy*k,dw*k,dh*k));
             }
             dc.Pop();

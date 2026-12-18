@@ -84,10 +84,18 @@ sealed class Playback : IDisposable {
         double next=Shuttle<2?2:4;
         if(next!=Shuttle){Play(next);}
     }
+    // Old streams stay "held" until their replacement shows a frame, so changing a setting, seeking or
+    // starting playback swaps the picture in place instead of flashing black while FFmpeg starts.
+    readonly Dictionary<string,FrameStream> held=[];
+    void Hold(string id,FrameStream old){
+        if(held.Remove(id,out var older)&&older!=old)older.Dispose();
+        if(old.Frame!=null)held[id]=old;else old.Dispose();
+    }
     void StopFrames(){
-        foreach(var s in streams.Values)s.Dispose();
+        foreach(var (id,s) in streams)Hold(id,s);
         streams.Clear();
     }
+    void DropHeld(){foreach(var h in held.Values)h.Dispose();held.Clear();}
 
     // Called every display frame by the editor page.
     public void Tick(){
@@ -137,14 +145,16 @@ sealed class Playback : IDisposable {
             var picture=Bypass==clip.Id?Ungraded(clip):clip;
             double r=clip.Type=="image"?0:rate;
             streams.TryGetValue(clip.Id,out var stream);
-            if(stream==null||stream.Key!=FrameStream.KeyOf(picture,r)||r!=0&&t<stream.Start&&!upcoming||stream.Error!=null&&!Playing){
-                stream?.Dispose();
+            // A still is made for one moment, so a moved playhead needs a new one too.
+            if(stream==null||stream.Key!=FrameStream.KeyOf(picture,r)||r!=0&&t<stream.Start&&!upcoming||r==0&&clip.Type!="image"&&Math.Abs(stream.Start-t)>1e-6||stream.Error!=null&&!Playing){
+                if(stream!=null)Hold(clip.Id,stream);
                 stream=new FrameStream(picture,media,upcoming?clip.Start:clip.Type=="image"?clip.Start:t,r);
                 streams[clip.Id]=stream;
             }
             if(inRange)active.Add(stream);
         }
         foreach(var (id,s) in streams.ToList())if(!used.Contains(id)){s.Dispose();streams.Remove(id);}
+        foreach(var id in held.Keys.Where(id=>!used.Contains(id)).ToList()){held[id].Dispose();held.Remove(id);}
         var failed=active.FirstOrDefault(s=>s.Error!=null||!s.Ended&&!s.Ready&&Environment.TickCount64-s.LastData>8000);
         if(failed!=null){
             Status=failed.Error??"The picture stopped coming. Press Play to try again.";
@@ -155,6 +165,8 @@ sealed class Playback : IDisposable {
         Status="";
         if(active.Any(s=>!s.Ready))return false;
         foreach(var s in active)s.At(t);
+        // The new pictures are in: let go of the held ones.
+        foreach(var (id,s) in streams)if(s.Frame!=null&&held.Remove(id,out var old))old.Dispose();
         return true;
     }
     static Clip Ungraded(Clip c){
@@ -162,6 +174,8 @@ sealed class Playback : IDisposable {
         copy.Conversion=null;copy.Grade=null;copy.Lut=null;
         return copy;
     }
+    // The preview size changed: decode the paused frame again at the new size.
+    public void Refresh(){if(!Playing)stillDue=Environment.TickCount64+60;}
     public FrameStream? StreamOf(string clipId)=>streams.GetValueOrDefault(clipId);
     // CutLite's computeClipAlpha: opacity times the fade (or dissolve) ramps.
     public static double Alpha(Clip c,double t){
@@ -176,7 +190,7 @@ sealed class Playback : IDisposable {
         var tracks=editor.Project.Tracks.Where(tr=>tr.Video&&tr.Visible).Reverse();
         foreach(var tr in tracks)
             foreach(var c in editor.Project.Clips.Where(c=>c.TrackId==tr.Id&&c.Visual&&t>=c.Start&&t<c.End).OrderBy(c=>c.Start))
-                yield return (c,streams.GetValueOrDefault(c.Id));
+                yield return (c,streams.GetValueOrDefault(c.Id) is {Frame:not null} live?live:held.GetValueOrDefault(c.Id)??streams.GetValueOrDefault(c.Id));
     }
-    public void Dispose(){Audio.Dispose();StopFrames();}
+    public void Dispose(){Audio.Dispose();StopFrames();DropHeld();}
 }

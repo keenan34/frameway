@@ -10,7 +10,10 @@ namespace Frameway.Edit;
 // BGRA frames. At most ten frames wait ahead; their buffers are reused, so playback makes no garbage.
 // rate 0 decodes a single still (paused, scrubbing, photos).
 sealed class FrameStream : IDisposable {
-    const int MaxAhead=10,MaxSide=1280;
+    const int MaxAhead=10;
+    // Decode size: the monitor's real size on screen in device pixels (set by the monitor), so the preview
+    // is sharp on big and high-DPI screens without decoding full 4K frames. CutLite always used 1280.
+    public static int MaxSide=1280;
     public readonly string Key;
     public readonly double Start,Speed,Rate,Fps;
     public int Width{get;private set;}
@@ -28,7 +31,7 @@ sealed class FrameStream : IDisposable {
     readonly CancellationTokenSource stop=new();
     Process? process;
 
-    public static string KeyOf(Clip clip,double rate)=>string.Join('/',clip.MediaId,clip.Start,clip.SourceIn,clip.Duration,clip.Speed,
+    public static string KeyOf(Clip clip,double rate)=>string.Join('/',MaxSide,clip.MediaId,clip.Start,clip.SourceIn,clip.Duration,clip.Speed,
         clip.Conversion,clip.Lut,clip.Rotation,System.Text.Json.JsonSerializer.Serialize(clip.Grade,Editor.Json),rate);
 
     public FrameStream(Clip clip,MediaItem media,double time,double rate){
@@ -48,7 +51,8 @@ sealed class FrameStream : IDisposable {
         bool turned=(Math.Abs(media.Rotation)+clip.Rotation)%180==90;
         double w=turned?media.Height:media.Width,h=turned?media.Width:media.Height;
         if(w<=0||h<=0){w=1920;h=1080;}
-        double scale=Math.Min(1,MaxSide/Math.Max(w,h));
+        // Playing tops out at 1920 px to keep up; a paused frame or photo is decoded at the full on-screen size.
+        double scale=Math.Min(1,(still?MaxSide:Math.Min(MaxSide,1920))/Math.Max(w,h));
         Width=Math.Max(2,(int)Math.Round(w*scale/2)*2);Height=Math.Max(2,(int)Math.Round(h*scale/2)*2);
         var filters=new List<string>();
         int limit=1;
@@ -59,7 +63,8 @@ sealed class FrameStream : IDisposable {
         }
         // The clip's own rotation first; the size above already accounts for it.
         if(Exporter.Turn(clip.Rotation) is {} turn)filters.Add(turn);
-        filters.Add($"scale={Width}:{Height}:flags=bilinear");
+        // Stills (paused, scrubbing, photos) get the sharper Lanczos scaler; playback keeps a fast one.
+        filters.Add($"scale={Width}:{Height}:flags={(still?"lanczos":"bilinear")}");
         filters.AddRange(Grade.Filters(clip));
         filters.Add("format=bgra");
         var args=new List<string>{"-nostdin","-v","error","-hwaccel","auto"};

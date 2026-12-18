@@ -20,7 +20,7 @@ partial class Viewer {
     bool pointerHidden;
     float Dpi=>DeviceDpi/96f;
     int Px(double dip)=>(int)Math.Round(dip*Dpi);
-    bool floating=>index>=0&&!gallery&&!hidden&&!closing&&Visible&&WindowState!=FormWindowState.Minimized;
+    bool floating=>index>=0&&!gallery&&!editing&&!hidden&&!closing&&Visible&&WindowState!=FormWindowState.Minimized;
     int IslandWidth=>Math.Max(Px(360),Math.Min(ClientSize.Width-Px(48),Px(960)));
     int StripCount=>Math.Max(1,(int)((IslandWidth/Dpi-16)/94));
     IEnumerable<Overlay> Chrome=>new[]{dock,strip,toast,card,tune}.OfType<Overlay>();
@@ -99,7 +99,7 @@ partial class Viewer {
         int aw=Px(a.Width),ah=Px(a.Height);
         tune.Place(At(x+w-aw,above-Px(8)-ah,aw,ah));
 
-        bool f=floating,item=index>=0&&!gallery&&!closing;
+        bool f=floating,item=index>=0&&!gallery&&!editing&&!closing;
         // Captions sit just above the controls (and the clip strip when it is open) while they show,
         // and drop back down when they hide. mpv measures subtitle margins on a 720-line scale.
         int clear=c.Height-(f&&StripOpen?stripY:dockY)+Px(16);
@@ -337,12 +337,13 @@ partial class Viewer {
         foreach(var s in stripShots)if(s.Path.Equals(path,StringComparison.OrdinalIgnoreCase))s.Image=art;
         if(galleryShots.TryGetValue(path,out var g))g.Image=art;
         if(covers.Remove(path,out var list))foreach(var (card,slot) in list)card.Cover(slot,art);
+        editView?.Thumbnail(path,art);
     }
     void Recent()=>ui.Recent=prefs.Recent.Take(6).Select(p=>new RecentItem(p,Path.GetFileName(p),Path.GetDirectoryName(p)??"",Media.Photo(p)?"\uE91B":"\uE714")).ToArray();
 
     void ShowPage(bool on){
         if(!on||launching&&index<0){if(host.Visible)host.Visible=false;return;}
-        System.Windows.FrameworkElement page=gallery&&galleryView!=null?galleryView:home;
+        System.Windows.FrameworkElement page=editing&&editView!=null?editView:gallery&&galleryView!=null?galleryView:home;
         if(index<0)Recent();
         bool fresh=host.Child!=page||!host.Visible;
         if(host.Child!=page)host.Child=page;
@@ -404,6 +405,7 @@ partial class Viewer {
             case "folder":if(!gallery)Gallery();break;
             case "up":GoUp();break;
             case "sort":Resort((sort+1)%3);break;
+            case "edit":Edit();break;
             case "filter":FilterMenu(at);break;
             case "adjust":ToggleAdjust();break;
             case "adjust-reset":exposure=0;contrast=saturation=0;Strength(100,true);ApplyAdjust();break;

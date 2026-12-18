@@ -195,7 +195,7 @@ partial class Viewer {
     void Wheel(int delta){
         Wake();wheel+=delta;
         int clicks=wheel/120;wheel%=120;
-        if(clicks==0||index<0||gallery)return;
+        if(clicks==0||index<0||gallery||editing)return;
         if(ModifierKeys.HasFlag(Keys.Control))Zoom(zoom+clicks*.25);
         else{Step(-clicks);if(!StripOpen&&!gallery){peek=true;PlaceChrome();}} // scrolling through clips brings the strip up
     }
@@ -203,7 +203,7 @@ partial class Viewer {
     protected override void OnMouseDown(MouseEventArgs e){
         Wake();mouse=e.Location;
         if(e.Button==MouseButtons.Right)return; // the menu opens on release, so releasing cannot pick an item
-        if(e.Button!=MouseButtons.Left||index<0||gallery)return;
+        if(e.Button!=MouseButtons.Left||index<0||gallery||editing)return;
         if(screen.Bounds.Contains(mouse)&&zoom>0){
             panning=true;origin=mouse;panX=mp.Num("video-pan-x");panY=mp.Num("video-pan-y");
         }
@@ -226,6 +226,8 @@ partial class Viewer {
     protected override void OnMouseUp(MouseEventArgs e){panning=false;if(e.Button==MouseButtons.Right&&index>=0&&!gallery)CameraMenu();}
     protected override void OnMouseDoubleClick(MouseEventArgs e){if(screen.Visible&&screen.Bounds.Contains(e.Location))Full();}
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        // The editor page handles its own keys (CutLite's shortcuts).
+        if(editing)return base.ProcessCmdKey(ref msg,key);
         Wake();
         if(key==(Keys.Control|Keys.O)){Choose();return true;}
         // The explorer works before anything has played: G opens it, Esc leaves, Backspace goes up a folder.
@@ -246,6 +248,7 @@ partial class Viewer {
             case Keys.B:SetLook(!lut);break;case Keys.D0:Zoom(0);break;
             case Keys.A:ToggleAdjust();break;case Keys.OemOpenBrackets:Nudge(-1);break;case Keys.OemCloseBrackets:Nudge(1);break;
             case Keys.C:Captions();break;
+            case Keys.E:Edit();break;
             default:return base.ProcessCmdKey(ref msg,key);
         }
         return true;

@@ -28,6 +28,14 @@ Built with .NET 8, the [mpv](https://mpv.io) engine, [FFmpeg](https://ffmpeg.org
 - High-quality thumbnails made from the files themselves, several at a time, cached for next time
 - Hidden, system and macOS `._` files are skipped
 
+**Frameway Edit, for a quick cut**
+- Press `E` (or the pencil) while watching: the clip opens on a timeline at the same moment, with its folder in Media
+- Cut, trim, move, split at the playhead, ripple delete, snap, undo; video and its sound stay linked until you unlink them
+- Two picture tracks (picture-in-picture with opacity, scale and position) and two sound tracks with volume, pan, mute, solo and meters
+- Speed (0.25x to 4x), fades, titles, and per-clip color: camera log profiles (Panasonic V-Log, Sony S-Log3, ARRI LogC3, Apple Log), exposure, contrast, highlights, shadows, warmth, tint, saturation, hue and a look LUT
+- Export to MP4 (H.264 and AAC) with the bundled FFmpeg; projects save themselves, and editing the same clip again picks up where you left off
+- Built from [CutLite](#credits); its project files, color math and export match CutLite exactly (checked by the tests)
+
 **AI captions, made on your PC**
 - Press `C` and Whisper (large-v3-turbo) transcribes the clip locally: no account, no upload, no tokens
 - On NVIDIA GPUs a minute of audio takes about a second; other PCs use FFmpeg on the CPU (slower than real time)
@@ -100,6 +108,7 @@ Builds you make yourself are not code-signed. If **Smart App Control** is on (Wi
 | A | Exposure, contrast and saturation |
 | [ / ] | Exposure down or up a third of a stop |
 | C | Captions (made the first time) |
+| E | Edit the clip in Frameway Edit |
 | S | Save frame as JPEG |
 | R | Rotate 90° |
 | Ctrl + wheel, then drag | Zoom and pan |
@@ -132,6 +141,8 @@ Your original files are never modified.
 | `Chrome.cs` | Glass controls layout, media explorer, actions |
 | `Controls.cs` | Mouse and keyboard, menus, frame saving |
 | `Captions.cs` | Whisper captions and caption style |
+| `Editor.cs`, `Edit\`, `UI\EditorView.xaml` | Frameway Edit: project model, color, preview, sound mixer, export and the editor page |
+| `Tests\` | Test runner (`dotnet run --project Tests`); compares the editor with CutLite's JavaScript when Node and CutLite are present |
 | `Thumbnails.cs` | Thumbnail pipeline and cache |
 | `Engine.cs` | The mpv wrapper and the built-in V-Log LUT |
 | `UI\` | WPF views, theme and controls (Windows 11 Fluent style) |
@@ -147,6 +158,8 @@ Frameway stands on these open-source projects:
 - [mpv](https://mpv.io), built by [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake): playback
 - [FFmpeg](https://ffmpeg.org), built by [Gyan Doshi](https://www.gyan.dev/ffmpeg/builds/): thumbnails, frame saving, CPU captions
 - [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI's [Whisper](https://github.com/openai/whisper) models: captions
+- CutLite (the author's own editor): the editing model, color pipeline and export that Frameway Edit is built from
+- [NAudio](https://github.com/naudio/NAudio): sound output in the editor
 - [.NET](https://dotnet.microsoft.com) and [WiX Toolset](https://wixtoolset.org)
 
 ## License

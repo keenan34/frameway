@@ -13,7 +13,8 @@ static class Program {
         try{UI.Fluent.Start();Application.Run(new Viewer(args));}
         catch(Exception e){
             File.WriteAllText(Path.Combine(Media.Root,"error.txt"),e.ToString());
-            if(!args.Contains("--test"))MessageBox.Show(e.Message,Media.Name);
+            // Automated runs (--test, or placed with FRAMEWAY_TEST_BOUNDS) only write error.txt: no dialog on the desktop.
+            if(!args.Contains("--test")&&Environment.GetEnvironmentVariable("FRAMEWAY_TEST_BOUNDS")==null)MessageBox.Show(e.Message,Media.Name);
             Environment.ExitCode=1;
         }
     }
@@ -94,9 +95,11 @@ partial class Viewer:Form {
         // --browse <folder> opens straight into the media explorer. FRAMEWAY_TEST_BOUNDS=x,y,w,h places the
         // window for automated checks (for example off-screen), so tests never cover what you are doing.
         browseArg=args.Length>=2&&args[0]=="--browse"?args[1]:null;
+        editArg=args.Length>=2&&args[0]=="--edit"?args[1]:null;
+        if(editArg!=null)browseArg=null;
         var bounds=Environment.GetEnvironmentVariable("FRAMEWAY_TEST_BOUNDS")?.Split(",").Select(int.Parse).ToArray();
         if(bounds is {Length:4}){StartPosition=FormStartPosition.Manual;Bounds=new Rectangle(bounds[0],bounds[1],bounds[2],bounds[3]);placed=true;}
-        launching=args.Length>0&&!test&&browseArg==null;
+        launching=args.Length>0&&!test&&browseArg==null&&editArg==null;
         if(launching&&!placed){WindowState=FormWindowState.Maximized;host.Visible=false;}
         int on=1; DwmSetWindowAttribute(Handle,20,ref on,4);
         DragEnter+=(_,e)=>e.Effect=e.Data?.GetDataPresent(DataFormats.FileDrop)==true?DragDropEffects.Copy:DragDropEffects.None;
@@ -104,9 +107,10 @@ partial class Viewer:Form {
         Shown+=async (_,_)=>{
             var hwnd=screen.Handle;
             preparation=Task.Run(()=>new Engine(hwnd));
-            if(args.Length>0&&!test&&!placed&&browseArg==null)WindowState=FormWindowState.Maximized;
+            if(args.Length>0&&!test&&!placed&&browseArg==null&&editArg==null)WindowState=FormWindowState.Maximized;
             Update();
             if(browseArg!=null){gallery=true;Browse(Directory.Exists(browseArg)?Path.GetFullPath(browseArg):StartFolder());LayoutPlayer();}
+            else if(editArg!=null)Edit(File.Exists(editArg)?Path.GetFullPath(editArg):null);
             else if(!test&&args.Length!=0)Open(args);
             else if(!test)try{await preparation;}catch(Exception ex){Tell(ex.Message);}
             if(!test||closing)return;
@@ -115,6 +119,7 @@ partial class Viewer:Form {
         };
         FormClosing+=(_,_)=>{
             closing=true;pulse.Stop();DisposeChrome(); if(!test)Save();
+            editView?.Shutdown();
             if(mp==null&&preparation!=null)_=preparation.ContinueWith(t=>{if(t.IsCompletedSuccessfully)t.Result.Dispose();});
             CancelEncoding();thumbCancel.Cancel();mp?.Dispose();
         };
@@ -277,7 +282,7 @@ partial class Viewer:Form {
     void LayoutPlayer(){
         if(screen==null||host==null)return;
         screen.Bounds=ClientRectangle;
-        bool playing=index>=0&&!gallery;
+        bool playing=index>=0&&!gallery&&!editing;
         screen.Visible=playing;
         ShowPage(!playing);
         Caption(playing);

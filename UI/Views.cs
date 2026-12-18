@@ -216,6 +216,7 @@ sealed class Shortcuts:Window {
         (["B"],"Compare LUT with original"),
         (["A"],"Exposure, contrast and saturation"),
         (["C"],"Captions (made on this PC the first time)"),
+        (["E"],"Edit: open the clip in Frameway Edit"),
         (["[","]"],"Exposure down or up ⅓ stop"),
         (["Ctrl","Scroll"],"Zoom, then drag to pan"),
         (["0"],"Fit to window"),

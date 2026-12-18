@@ -79,6 +79,9 @@ public sealed class PlayerState:Notify {
     bool adjustOn,lutOn,captionsOn;
     public bool CaptionsOn{get=>captionsOn;set=>Set(ref captionsOn,value);}
     public bool LutOn{get=>lutOn;set=>Set(ref lutOn,value);}
+    // A look LUT is showing, so its strength slider applies.
+    bool lookOn;
+    public bool LookOn{get=>lookOn;set=>Set(ref lookOn,value);}
     public bool AdjustOn{get=>adjustOn;set=>Set(ref adjustOn,value);}
     public Action<string,double>? Adjust;
 

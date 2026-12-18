@@ -40,6 +40,8 @@ class Settings {
     public List<string> Luts{get;set;}=[];
     public bool LutOn{get;set;}
     public int LutStrength{get;set;}=100;
+    // V-Log to Rec.709 conversion layer; null in settings from before the layers were split.
+    public bool? Convert{get;set;}
     public double TileWidth{get;set;}=208;
 }
 partial class Viewer:Form {
@@ -76,6 +78,8 @@ partial class Viewer:Form {
         if(!test)try{prefs=JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsFile))??new();}catch{}
         if(prefs.Lut!=""&&!prefs.Luts.Contains(prefs.Lut,StringComparer.OrdinalIgnoreCase))prefs.Luts.Insert(0,prefs.Lut);
         lut=prefs.LutOn;
+        // Before the split, a loaded LUT replaced the conversion; keep those settings looking the same.
+        prefs.Convert??=prefs.Lut=="";
 #if FRAMEWAY_DEV
         Icon=new Icon(Path.Combine(AppContext.BaseDirectory,"Frameway.ico"));
 #else
@@ -300,37 +304,66 @@ partial class Viewer:Form {
         Browse(index>=0?Path.GetDirectoryName(FileNow):StartFolder());
         LayoutPlayer();
     }
-    string Look=>File.Exists(prefs.Lut)?prefs.Lut:Media.Vlog();
-    // The LUT choice is remembered: it stays on from clip to clip (photos are shown as they are) and across restarts.
+    // Color is two layers: the conversion (V-Log to Rec.709, the technical step) and a look LUT on top
+    // (a creative .cube such as a film look). Either can be off; B turns the whole thing on and off.
+    bool Converting=>prefs.Convert!=false;
+    string? LookLut=>prefs.Lut!=""&&File.Exists(prefs.Lut)?prefs.Lut:null;
+    string ColorName=>string.Join(" + ",new[]{Converting?"V-Log to Rec.709":null,LookLut is {} l?Path.GetFileNameWithoutExtension(l):null}.Where(n=>n!=null));
+    // The choice is remembered: it stays on from clip to clip (photos are shown as they are) and across restarts.
     void SetLook(bool active){
+        if(active&&!Converting&&LookLut==null)prefs.Convert=true; // nothing chosen yet: start with the conversion
         lut=active;prefs.LutOn=lut;Save();
         mp.Set("image-lut",lut&&!photo?LutFile():"");
-        Tell(lut?"Previewing "+Path.GetFileNameWithoutExtension(Look):"Showing original colors");
+        Tell(lut?"Previewing "+ColorName:"Showing original colors");
     }
-    // LUT strength: mpv has no mix control, so below 100% Frameway writes a blend of the LUT and the
-    // identity (every grid point moved that fraction of the way) and gives mpv that file. Two files
-    // alternate so mpv always sees a new path and reloads.
-    (string key,int size,double[] min,double[] max,float[] rgb)? cube;
+    // A layer was picked in the Color menu: with both layers off that means original colors.
+    void Recolor(){
+        if(!Converting&&LookLut==null){SetLook(false);return;}
+        SetLook(true);
+    }
+    // mpv takes a single LUT, so when both layers are on (or the look is below 100%) Frameway bakes them
+    // into one: each grid point goes through the conversion, then the look is sampled there (trilinear)
+    // and mixed in at the LUT strength. Two files alternate so mpv always sees a new path and reloads.
+    readonly Dictionary<string,(string key,int size,double[] min,double[] max,float[] rgb)?> cubes=[];
     int mixTurn;
+    (string key,int size,double[] min,double[] max,float[] rgb)? Cube(string path){
+        var key=path+"|"+File.GetLastWriteTimeUtc(path).Ticks;
+        if(!cubes.TryGetValue(path,out var c)||c?.key!=key&&c!=null)cubes[path]=c=ReadCube(path,key);
+        return c;
+    }
     string LutFile(){
-        var look=Look;
+        var look=LookLut;
         int pct=Math.Clamp(prefs.LutStrength,0,100);
-        if(pct>=100)return look;
+        if(look==null)return Converting?Media.Vlog():"";
+        if(!Converting&&pct>=100)return look;
         try{
-            var key=look+"|"+File.GetLastWriteTimeUtc(look).Ticks;
-            if(cube?.key!=key)cube=ReadCube(look,key);
-            if(cube is not {} c)return look;
+            if(Cube(look) is not {} l)return look; // a 1D LUT can't be mixed; use it as it is
+            var v=Converting?Cube(Media.Vlog()):null;
+            int n=v?.size??l.size,N=l.size;
+            double s=pct/100d;
+            double[] min=v?.min??l.min,max=v?.max??l.max;
             var dir=Path.Combine(Media.Root,"LUT mix");Directory.CreateDirectory(dir);
             var file=Path.Combine(dir,$"mix-{mixTurn++%2}.cube");
-            double s=pct/100d;int n=c.size;
             var text=new System.Text.StringBuilder(n*n*n*28);
             text.Append("LUT_3D_SIZE ").Append(n).Append('\n');
-            text.Append(FormattableString.Invariant($"DOMAIN_MIN {c.min[0]} {c.min[1]} {c.min[2]}\nDOMAIN_MAX {c.max[0]} {c.max[1]} {c.max[2]}\n"));
-            for(int i=0,k=0;i<n*n*n;i++){
+            text.Append(FormattableString.Invariant($"DOMAIN_MIN {min[0]} {min[1]} {min[2]}\nDOMAIN_MAX {max[0]} {max[1]} {max[2]}\n"));
+            Span<double> from=stackalloc double[3],u=stackalloc double[3];
+            Span<int> lo=stackalloc int[3],hi=stackalloc int[3];
+            for(int i=0;i<n*n*n;i++){
                 int[] at=[i%n,i/n%n,i/(n*n)];
-                for(int ch=0;ch<3;ch++,k++){
-                    double id=c.min[ch]+(c.max[ch]-c.min[ch])*at[ch]/(n-1);
-                    text.Append((id+s*(c.rgb[k]-id)).ToString("0.######",CultureInfo.InvariantCulture)).Append(ch<2?' ':'\n');
+                for(int ch=0;ch<3;ch++){
+                    from[ch]=v is {} c?c.rgb[i*3+ch]:min[ch]+(max[ch]-min[ch])*at[ch]/(n-1);
+                    double x=Math.Clamp((from[ch]-l.min[ch])/(l.max[ch]-l.min[ch])*(N-1),0,N-1);
+                    lo[ch]=(int)x;hi[ch]=Math.Min(lo[ch]+1,N-1);u[ch]=x-lo[ch];
+                }
+                for(int ch=0;ch<3;ch++){
+                    double sample=0;
+                    for(int corner=0;corner<8;corner++){
+                        int r=(corner&1)!=0?hi[0]:lo[0],g=(corner&2)!=0?hi[1]:lo[1],b=(corner&4)!=0?hi[2]:lo[2];
+                        double w=((corner&1)!=0?u[0]:1-u[0])*((corner&2)!=0?u[1]:1-u[1])*((corner&4)!=0?u[2]:1-u[2]);
+                        if(w>0)sample+=w*l.rgb[(r+g*N+b*N*N)*3+ch];
+                    }
+                    text.Append((from[ch]+s*(sample-from[ch])).ToString("0.######",CultureInfo.InvariantCulture)).Append(ch<2?' ':'\n');
                 }
             }
             File.WriteAllText(file,text.ToString());
@@ -367,7 +400,7 @@ partial class Viewer:Form {
         prefs.Luts.RemoveAll(l=>l.Equals(path,StringComparison.OrdinalIgnoreCase));
         if(path!="")prefs.Luts.Insert(0,path);
         if(prefs.Luts.Count>8)prefs.Luts.RemoveRange(8,prefs.Luts.Count-8);
-        prefs.Lut=path;SetLook(true);
+        prefs.Lut=path;Recolor();
     }
     void ApplyAspect(){
         var h=mp.Num("height");

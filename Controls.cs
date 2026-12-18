@@ -54,17 +54,21 @@ partial class Viewer {
     }
     void CameraMenu(System.Windows.UIElement? at=null){
         if(index<0)return;
-        var m=new Flyout().Header("Color");
-        m.Item("Original colors",()=>SetLook(false),!lut);
-        m.Item("V-Log to Rec.709",()=>{prefs.Lut="";SetLook(true);},lut&&!File.Exists(prefs.Lut));
+        // Two layers, each its own group: picking one keeps the menu open so looks can be compared.
+        var m=new Flyout().Header("Conversion");
+        m.Choice("convert","None (as shot)",()=>{prefs.Convert=false;Recolor();},!Converting);
+        m.Choice("convert","V-Log to Rec.709",()=>{prefs.Convert=true;Recolor();},Converting);
+        m.Separator().Header("Look LUT");
+        m.Choice("look","None",()=>{prefs.Lut="";Recolor();},LookLut==null);
         foreach(var cube in prefs.Luts.Where(File.Exists).ToArray())
-            m.Item(Path.GetFileNameWithoutExtension(cube),()=>UseLut(cube),lut&&cube.Equals(prefs.Lut,StringComparison.OrdinalIgnoreCase));
+            m.Choice("look",Path.GetFileNameWithoutExtension(cube),()=>UseLut(cube),cube.Equals(LookLut,StringComparison.OrdinalIgnoreCase));
         m.Item("Load .cube LUT…",()=>{
             using var d=new OpenFileDialog{Filter="3D LUT|*.cube"};
             if(Ask(d)==DialogResult.OK)UseLut(d.FileName);
         });
-        m.Item("Compare with original",()=>SetLook(!lut),keys:"B");
-        m.Item("Exposure, contrast and saturation…",ToggleAdjust,adjusting,keys:"A");
+        m.Separator();
+        m.Item("Compare with original",()=>SetLook(!lut),!lut,keys:"B");
+        m.Item("Exposure, contrast, saturation and LUT strength…",ToggleAdjust,adjusting,keys:"A");
         m.Separator().Header("Framing guide");
         foreach(var (name,ratio) in new[]{("None",0d),("16:9",16/9d),("9:16",9/16d),("4:5",.8),("2.39:1",2.39)})
             m.Item(name,()=>{guide=ratio;Overlay();},guide==ratio);

@@ -139,6 +139,7 @@ partial class Viewer {
         ui.Starred=index>=0&&prefs.Stars.Contains(FileNow);
         ui.StarGlyph=ui.Starred?"\uE735":"\uE734";
         ui.LutOn=lut;
+        ui.LookOn=lut&&prefs.Lut!="";
         ui.Tools=guide>0||squeeze!=1;
         ui.AdjustOn=adjusting||Adjusted;
         ui.CaptionsOn=HasCaptions&&prefs.Captions||captionCancel!=null;

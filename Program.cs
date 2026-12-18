@@ -69,7 +69,11 @@ partial class Viewer:Form {
     public Viewer(string[] args){
         test=args.Contains("--test");
         if(!test)try{prefs=JsonSerializer.Deserialize<Settings>(File.ReadAllText(settingsFile))??new();}catch{}
+#if FRAMEWAY_DEV
         Icon=new Icon(Path.Combine(AppContext.BaseDirectory,"Frameway.ico"));
+#else
+        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+#endif
         Text=Media.Name; BackColor=Color.Black; DoubleBuffered=true; KeyPreview=true;
         StartPosition=FormStartPosition.CenterScreen;
         ClientSize=new(1100,735); MinimumSize=new(780,510);

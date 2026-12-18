@@ -92,7 +92,11 @@ sealed class Engine : IDisposable {
 }
 
 static class Media {
+#if FRAMEWAY_DEV
+    public const string Name="Frameway Dev";
+#else
     public const string Name="Frameway";
+#endif
     public const int MaxVolume=150;
     public static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Name);
     public static readonly string Photos=".jpg .jpeg .png .bmp .webp .gif .tiff .tif .avif .jxl .heic .heif";

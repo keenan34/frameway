@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Downloads the two native pieces Frameway plays with (the mpv engine and FFmpeg) on the first run,
-    then publishes a framework-dependent Frameway.exe into Release\. With -Installer it also builds
+    then publishes a self-contained Frameway.exe into Release\. With -Installer it also builds
     Setup\Frameway-Setup.msi, a per-user installer that adds Start menu and desktop shortcuts.
 
     Needs Windows 10 or 11 (x64), the .NET 8 SDK, and an internet connection for the first build.
@@ -72,20 +72,16 @@ if(-not(Test-Path $ffmpeg)){
 Write-Host '  ready'
 
 Step 'Building Frameway'
-$stage=Join-Path $PSScriptRoot ('obj\Publish-'+[guid]::NewGuid())
-& dotnet publish Frameway.csproj -c Release -p:Optimize=true -o $stage -nologo
-if($LASTEXITCODE){throw 'Player publish failed.'}
-& dotnet publish GpuCaptions/GpuCaptions.csproj -c Release --source https://api.nuget.org/v3/index.json -o "$stage\GpuCaptions" -nologo
-if($LASTEXITCODE){throw 'GPU helper publish failed.'}
-& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /win32icon:Frameway.ico "/out:$stage\Frameway.exe" Launcher\Frameway.cs
-if($LASTEXITCODE){throw 'Launcher build failed.'}
-Copy-Item $ffmpeg $stage
-if(Test-Path $Out){Move-Item -LiteralPath $Out -Destination ($stage+'.previous')}
-Move-Item -LiteralPath $stage -Destination $Out
+& dotnet publish Frameway.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o $Out -nologo
+if($LASTEXITCODE -ne 0){throw 'The build failed; see the errors above.'}
+Copy-Item $ffmpeg $Out -Force
+Get-ChildItem $Out -Filter *.pdb|Remove-Item -Force
+$version=(Get-Item (Join-Path $Out 'Frameway.exe')).VersionInfo.ProductVersion
+Write-Host "  Release\Frameway.exe ($version)"
 
 if($Installer){
     Step 'Building the installer'
-    & dotnet tool restore --add-source https://api.nuget.org/v3/index.json |Out-Null
+    & dotnet tool restore|Out-Null
     if($LASTEXITCODE -ne 0){throw 'Could not install the WiX tool (dotnet tool restore).'}
     New-Item -ItemType Directory -Force 'Setup'|Out-Null
     & dotnet tool run wix build Installer.wxs -arch x64 -o 'Setup\Frameway-Setup.msi'

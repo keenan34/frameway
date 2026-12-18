@@ -17,7 +17,7 @@ Built with .NET 8, the [mpv](https://mpv.io) engine, [FFmpeg](https://ffmpeg.org
 
 **Color, for camera footage**
 - One-click LUT preview: a built-in Panasonic V-Log to Rec.709 conversion with a film-style highlight roll-off, or any `.cube` LUT. LUTs you load stay in the list, and the LUT stays on or off the way you left it, even after a restart
-- Adjust panel with exposure in third stops, contrast and saturation, with or without a LUT (handy for bringing down overexposed log footage)
+- Adjust panel with exposure in third stops, contrast, saturation and LUT strength (0 to 100%), with or without a LUT (handy for bringing down overexposed log footage)
 - Framing guides (16:9, 9:16, 4:5, 2.39:1), anamorphic desqueeze, rotate, zoom and pan
 - Clip info: resolution, codec, pixel format, frame rate, bitrate, decoder, dropped frames, when it was recorded or taken, and where (if the phone or camera saved a location)
 

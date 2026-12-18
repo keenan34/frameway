@@ -25,11 +25,12 @@
         </Grid>
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="78"/>
+                <ColumnDefinition Width="92"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="62"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
+                <RowDefinition Height="34"/>
                 <RowDefinition Height="34"/>
                 <RowDefinition Height="34"/>
                 <RowDefinition Height="34"/>
@@ -43,6 +44,22 @@
             <TextBlock Grid.Row="2" Text="Saturation" Style="{StaticResource Label}"/>
             <ui:Scrubber x:Name="Saturation" Grid.Row="2" Grid.Column="1" Height="28" Value="{Binding SaturationLevel}" Fill="{DynamicResource Accent}" WheelStep="0.05"/>
             <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding SaturationText}" Style="{StaticResource Value}"/>
+            <!-- How much of the LUT shows; dimmed while no LUT is on -->
+            <Grid Grid.Row="3" Grid.ColumnSpan="3" IsEnabled="{Binding LutOn}">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger></Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="92"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="62"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="LUT strength" Style="{StaticResource Label}"/>
+                <ui:Scrubber x:Name="Strength" Grid.Column="1" Height="28" Value="{Binding StrengthLevel}" Fill="{DynamicResource Accent}" WheelStep="0.05"/>
+                <TextBlock Grid.Column="2" Text="{Binding StrengthText}" Style="{StaticResource Value}" ui:Hint.Text="How much of the LUT to apply. Turn the LUT on with B"/>
+            </Grid>
         </Grid>
     </StackPanel>
 </UserControl>

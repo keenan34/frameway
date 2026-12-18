@@ -71,6 +71,10 @@ public sealed class PlayerState:Notify {
     public string ExposureText{get=>exposureText;set=>Set(ref exposureText,value);}
     public string ContrastText{get=>contrastText;set=>Set(ref contrastText,value);}
     public string SaturationText{get=>saturationText;set=>Set(ref saturationText,value);}
+    double strengthLevel=1;
+    string strengthText="100%";
+    public double StrengthLevel{get=>strengthLevel;set=>Set(ref strengthLevel,value);}
+    public string StrengthText{get=>strengthText;set=>Set(ref strengthText,value);}
     public bool Adjusted{get=>adjusted;set=>Set(ref adjusted,value);}
     bool adjustOn,lutOn,captionsOn;
     public bool CaptionsOn{get=>captionsOn;set=>Set(ref captionsOn,value);}

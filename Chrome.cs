@@ -39,6 +39,7 @@ partial class Viewer {
         ui.Volume=f=>Volume((int)Math.Round(f*Media.MaxVolume));
         ui.Adjust=(name,f)=>{
             Wake();
+            if(name.StartsWith("strength")){Strength((int)Math.Round(f*100),name=="strength-done");return;}
             if(name=="exposure")exposure=Math.Round((f*6-3)*3)/3;
             else if(name=="contrast")contrast=(int)Math.Round(f*100-50);
             else saturation=(int)Math.Round(f*200-100);
@@ -404,7 +405,7 @@ partial class Viewer {
             case "sort":Resort((sort+1)%3);break;
             case "filter":FilterMenu(at);break;
             case "adjust":ToggleAdjust();break;
-            case "adjust-reset":exposure=0;contrast=saturation=0;ApplyAdjust();break;
+            case "adjust-reset":exposure=0;contrast=saturation=0;Strength(100,true);ApplyAdjust();break;
         }
         Redraw();
     }
@@ -412,7 +413,7 @@ partial class Viewer {
     // Exposure rides on mpv's brightness, which offsets the encoded signal before color conversion.
     // On log footage that offset is an exposure change: V-Log spends about 0.0727 of its range per stop.
     const double LogStop=7.27;
-    bool Adjusted=>exposure!=0||contrast!=0||saturation!=0;
+    bool Adjusted=>exposure!=0||contrast!=0||saturation!=0||prefs.LutStrength!=100;
     void ApplyAdjust(){
         exposure=Math.Clamp(exposure,-3,3);
         if(mp!=null){
@@ -426,6 +427,8 @@ partial class Viewer {
         ui.ExposureText=Stops(exposure);
         ui.ContrastText=contrast==0?"0":contrast.ToString("+0;−0");
         ui.SaturationText=saturation==0?"0":saturation.ToString("+0;−0");
+        ui.StrengthLevel=prefs.LutStrength/100d;
+        ui.StrengthText=prefs.LutStrength+"%";
         ui.Adjusted=Adjusted;
         Redraw();
     }

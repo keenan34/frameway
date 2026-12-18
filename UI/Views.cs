@@ -45,6 +45,7 @@ public partial class AdjustView {
         Exposure.Moved+=(f,_)=>(DataContext as PlayerState)?.Adjust?.Invoke("exposure",f);
         Contrast.Moved+=(f,_)=>(DataContext as PlayerState)?.Adjust?.Invoke("contrast",f);
         Saturation.Moved+=(f,_)=>(DataContext as PlayerState)?.Adjust?.Invoke("saturation",f);
+        Strength.Moved+=(f,done)=>(DataContext as PlayerState)?.Adjust?.Invoke(done?"strength-done":"strength",f);
     }
     void Act(object s,RoutedEventArgs e)=>Views.Act(s);
 }

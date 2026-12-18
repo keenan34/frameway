@@ -39,6 +39,7 @@ class Settings {
     // Every .cube LUT you have loaded, newest first, and whether the LUT was on when you closed Frameway.
     public List<string> Luts{get;set;}=[];
     public bool LutOn{get;set;}
+    public int LutStrength{get;set;}=100;
     public double TileWidth{get;set;}=208;
 }
 partial class Viewer:Form {
@@ -192,7 +193,7 @@ partial class Viewer:Form {
         mp.Set("video-zoom",0);mp.Set("video-rotate",0);
         mp.Set("video-pan-x",0);mp.Set("video-pan-y",0);
         mp.Set("video-aspect-override","no");
-        mp.Set("image-lut",lut&&!photo?Look:"");
+        mp.Set("image-lut",lut&&!photo?LutFile():"");
         mp.Cmd("loadfile",pathPlaying,"replace","0","start="+start.ToString("0.###"));
         Redraw();
     }
@@ -303,8 +304,64 @@ partial class Viewer:Form {
     // The LUT choice is remembered: it stays on from clip to clip (photos are shown as they are) and across restarts.
     void SetLook(bool active){
         lut=active;prefs.LutOn=lut;Save();
-        mp.Set("image-lut",lut&&!photo?Look:"");
+        mp.Set("image-lut",lut&&!photo?LutFile():"");
         Tell(lut?"Previewing "+Path.GetFileNameWithoutExtension(Look):"Showing original colors");
+    }
+    // LUT strength: mpv has no mix control, so below 100% Frameway writes a blend of the LUT and the
+    // identity (every grid point moved that fraction of the way) and gives mpv that file. Two files
+    // alternate so mpv always sees a new path and reloads.
+    (string key,int size,double[] min,double[] max,float[] rgb)? cube;
+    int mixTurn;
+    string LutFile(){
+        var look=Look;
+        int pct=Math.Clamp(prefs.LutStrength,0,100);
+        if(pct>=100)return look;
+        try{
+            var key=look+"|"+File.GetLastWriteTimeUtc(look).Ticks;
+            if(cube?.key!=key)cube=ReadCube(look,key);
+            if(cube is not {} c)return look;
+            var dir=Path.Combine(Media.Root,"LUT mix");Directory.CreateDirectory(dir);
+            var file=Path.Combine(dir,$"mix-{mixTurn++%2}.cube");
+            double s=pct/100d;int n=c.size;
+            var text=new System.Text.StringBuilder(n*n*n*28);
+            text.Append("LUT_3D_SIZE ").Append(n).Append('\n');
+            text.Append(FormattableString.Invariant($"DOMAIN_MIN {c.min[0]} {c.min[1]} {c.min[2]}\nDOMAIN_MAX {c.max[0]} {c.max[1]} {c.max[2]}\n"));
+            for(int i=0,k=0;i<n*n*n;i++){
+                int[] at=[i%n,i/n%n,i/(n*n)];
+                for(int ch=0;ch<3;ch++,k++){
+                    double id=c.min[ch]+(c.max[ch]-c.min[ch])*at[ch]/(n-1);
+                    text.Append((id+s*(c.rgb[k]-id)).ToString("0.######",CultureInfo.InvariantCulture)).Append(ch<2?' ':'\n');
+                }
+            }
+            File.WriteAllText(file,text.ToString());
+            return file;
+        }catch{return look;}
+    }
+    // Reads a 3D .cube LUT (red changes fastest). 1D LUTs come back null and are used at full strength.
+    static (string,int,double[],double[],float[])? ReadCube(string path,string key){
+        int size=0;double[] min=[0,0,0],max=[1,1,1];var rgb=new List<float>();
+        foreach(var raw in File.ReadLines(path)){
+            var line=raw.Trim();
+            if(line==""||line[0]=='#'||line.StartsWith("TITLE"))continue;
+            var p=line.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries);
+            if(p[0]=="LUT_1D_SIZE")return null;
+            if(p[0]=="LUT_3D_SIZE"){size=int.Parse(p[1],CultureInfo.InvariantCulture);continue;}
+            if(p[0]=="DOMAIN_MIN"){min=p[1..4].Select(v=>double.Parse(v,CultureInfo.InvariantCulture)).ToArray();continue;}
+            if(p[0]=="DOMAIN_MAX"){max=p[1..4].Select(v=>double.Parse(v,CultureInfo.InvariantCulture)).ToArray();continue;}
+            if(p.Length<3||char.IsLetter(p[0][0]))continue;
+            for(int i=0;i<3;i++)rgb.Add(float.Parse(p[i],CultureInfo.InvariantCulture));
+        }
+        return size>1&&rgb.Count==size*size*size*3?(key,size,min,max,rgb.ToArray()):null;
+    }
+    long nextMix;
+    void Strength(int pct,bool final){
+        pct=Math.Clamp(pct,0,100);
+        bool changed=pct!=prefs.LutStrength;
+        prefs.LutStrength=pct;
+        ApplyAdjust();
+        // While dragging, rewrite the mix at most every 120 ms; letting go always lands the exact value.
+        if(lut&&!photo&&mp!=null&&(final||changed&&Now>=nextMix)){nextMix=Now+120;mp.Set("image-lut",LutFile());}
+        if(final)Save();
     }
     void UseLut(string path){
         prefs.Luts.RemoveAll(l=>l.Equals(path,StringComparison.OrdinalIgnoreCase));

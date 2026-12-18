@@ -107,7 +107,12 @@ partial class Viewer {
         if(i<0)i=0;
         var c=cues[i];
         var prompt=new UI.TextPrompt(Handle,"Edit caption",$"{TimeSpan.FromSeconds(c.Start):mm\\:ss} – {TimeSpan.FromSeconds(c.End):mm\\:ss}",c.Text,RectangleToScreen(ClientRectangle));
-        if(prompt.ShowDialog()!=true)return;
+        // Like the file pickers: show the pointer and hold off auto-hide while the card is open.
+        bool saved;
+        dialogOpen=true;Wake();Pointer(false);
+        try{saved=prompt.ShowDialog()==true;}
+        finally{dialogOpen=false;lastMove=Now;}
+        if(!saved)return;
         cues[i]=c with{Text=prompt.Value};
         WriteSrt(srt,cues);
         File.WriteAllText(TightMark(srt),"edited");

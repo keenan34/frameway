@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="Frameway" Manufacturer="Frameway" Version="1.9.10" UpgradeCode="be566dae-2f44-4888-8231-38b1c51ec367" Scope="perUser">
+  <Package Name="Frameway" Manufacturer="Frameway" Version="1.9.11" UpgradeCode="be566dae-2f44-4888-8231-38b1c51ec367" Scope="perUser">
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Frameway is installed."/>
     <MediaTemplate EmbedCab="yes" CompressionLevel="low"/>
     <Icon Id="AppIcon.ico" SourceFile="Frameway.ico"/>

@@ -88,8 +88,11 @@ sealed class Playback : IDisposable {
     // starting playback swaps the picture in place instead of flashing black while FFmpeg starts.
     readonly Dictionary<string,FrameStream> held=[];
     void Hold(string id,FrameStream old){
+        // A stream that never showed a frame (several changes in a row, like dragging a slider) can't
+        // replace the picture on screen: drop it and keep holding the last real frame.
+        if(old.Frame==null){old.Dispose();return;}
         if(held.Remove(id,out var older)&&older!=old)older.Dispose();
-        if(old.Frame!=null)held[id]=old;else old.Dispose();
+        held[id]=old;
     }
     void StopFrames(){
         foreach(var (id,s) in streams)Hold(id,s);

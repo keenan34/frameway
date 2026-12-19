@@ -94,7 +94,7 @@ public partial class EditorView {
 
         // Video
         Head(form,o.SoundOnly?"Format":"Video");
-        Row(form,"Format",Pick(FormatName(o.Format),new[]{"h264","hevc","prores","vp9","wav","mp3"}.Select(f=>(FormatName(f),(Action)(()=>{o.Format=f;if(f is not ("h264" or "hevc"))o.Gpu=false;o.Audio="";}),o.Format==f))));
+        Row(form,"Format",Pick(FormatName(o.Format),new[]{"h264","hevc","prores","dnxhr","vp9","png","tiff","wav","mp3","stems"}.Select(f=>(FormatName(f),(Action)(()=>{o.Format=f;if(f is not ("h264" or "hevc"))o.Gpu=false;o.Audio="";}),o.Format==f))));
         if(!o.SoundOnly){
             if(o.Format is "h264" or "hevc")
                 Row(form,"Encoder",Pick(o.Gpu?"NVIDIA GPU (NVENC)":"CPU",new (string,Action,bool)[]{
@@ -104,7 +104,13 @@ public partial class EditorView {
                 Row(form,"Bit depth",Pick(o.TenBit?"10-bit":"8-bit",[("8-bit  ·  plays everywhere",()=>o.TenBit=false,!o.TenBit),("10-bit  ·  smoother gradients for log and graded footage",()=>o.TenBit=true,o.TenBit)]));
             if(o.Format=="prores")
                 Row(form,"Profile",Pick(ProresName(o.Prores),Enumerable.Range(0,4).Select(k=>(ProresName(k),(Action)(()=>o.Prores=k),o.Prores==k))));
-            if(o.Format!="prores"){
+            if(o.Format=="dnxhr")
+                Row(form,"Profile",Pick(DnxName(o.Dnx),Enumerable.Range(0,5).Select(k=>(DnxName(k),(Action)(()=>o.Dnx=k),o.Dnx==k))));
+            if(o.Frames){
+                var note=Label("A folder of numbered pictures, one per frame, with no sound. "+(o.Format=="tiff"?"16-bit TIFF keeps full color precision for grading or VFX.":"8-bit PNG, lossless."),11,"TextTertiary");
+                note.Margin=new Thickness(96,0,0,8);form.Children.Add(note);
+            }
+            if(o.Format is "h264" or "hevc" or "vp9"){
                 Row(form,"Rate control",Pick(o.Bitrate>0?"Target bitrate":"Constant quality",[
                     ("Constant quality  ·  size follows the footage",()=>o.Bitrate=0,o.Bitrate==0),
                     ("Target bitrate  ·  you choose the size",()=>{if(o.Bitrate<=0)o.Bitrate=SuggestedBitrate(o);},o.Bitrate>0)]));
@@ -126,8 +132,9 @@ public partial class EditorView {
         // Sound
         Head(form,"Sound");
         var codecs=o.Format switch{
-            "prores"=>new[]{"pcm","aac","none"},"vp9"=>new[]{"opus","none"},"wav"=>new[]{"pcm"},"mp3"=>new[]{"mp3"},_=>new[]{"aac","none"}};
-        Row(form,"Codec",Pick(AudioName(o.AudioCodec),codecs.Select(c=>(AudioName(c),(Action)(()=>o.Audio=c),o.AudioCodec==c))));
+            "prores" or "dnxhr"=>new[]{"pcm","aac","none"},"vp9"=>new[]{"opus","none"},"wav" or "stems"=>new[]{"pcm"},"mp3"=>new[]{"mp3"},"png" or "tiff"=>new[]{"none"},_=>new[]{"aac","none"}};
+        if(o.Format=="stems"){var sn=Label("One 24-bit WAV per sound track ("+string.Join(", ",StemTracks().Select(t=>t.Name))+"), each with its own volume, pan and fades.",11,"TextTertiary");sn.Margin=new Thickness(96,0,0,8);form.Children.Add(sn);}
+        else Row(form,"Codec",Pick(AudioName(o.AudioCodec),codecs.Select(c=>(AudioName(c),(Action)(()=>o.Audio=c),o.AudioCodec==c))));
         if(o.AudioCodec is "aac" or "opus" or "mp3")
             Row(form,"Bitrate",Pick($"{o.AudioKbps} kbps",new[]{128,192,256,320}.Select(k=>($"{k} kbps"+(k==192?"  (default)":""),(Action)(()=>o.AudioKbps=k),o.AudioKbps==k))));
 
@@ -189,9 +196,20 @@ public partial class EditorView {
     // What the current settings would render: (project to render, file name without extension).
     List<(Sequence seq,string file)> Jobs(string baseName){
         var p=Editor.Project;
-        if(exportRange=="inout"){var (a,b)=MarkRange();return [(p.Range(a,b),baseName)];}
-        if(exportRange=="clips")return ClipRanges().Select((r,i)=>(p.Range(r.from,r.to),$"{baseName}_{i+1:00}")).ToList();
-        return [(p,baseName)];
+        List<(Sequence seq,string file)> jobs;
+        if(exportRange=="inout"){var (a,b)=MarkRange();jobs=[(p.Range(a,b),baseName)];}
+        else if(exportRange=="clips")jobs=ClipRanges().Select((r,i)=>(p.Range(r.from,r.to),$"{baseName}_{i+1:00}")).ToList();
+        else jobs=[(p,baseName)];
+        if(exportSettings?.Format=="stems"){
+            // Each sound track alone: the others muted, solo cleared.
+            var tracks=StemTracks().Select(t=>t.Id).ToList();
+            jobs=jobs.SelectMany(j=>tracks.Select(id=>{
+                var copy=j.seq.Range(0,Math.Max(0.001,Exporter.TotalDuration(j.seq)));
+                foreach(var t in copy.Tracks.Where(t=>t.Type=="audio")){t.Muted=t.Id!=id;t.Solo=false;}
+                return (copy,$"{j.file}_{id}");
+            })).ToList();
+        }
+        return jobs;
     }
 
     // ── Render queue: jobs run one at a time in the background, even with this page closed. ──
@@ -210,7 +228,12 @@ public partial class EditorView {
         try{Directory.CreateDirectory(exportFolder);}catch(Exception ex){Note("Can't use that folder: "+ex.Message);return false;}
         foreach(var (seq,name) in Jobs(file)){
             var copy=System.Text.Json.JsonSerializer.Deserialize<ExportOptions>(System.Text.Json.JsonSerializer.Serialize(o))!;
-            copy.OutputPath=Path.Combine(exportFolder,name+o.Extension);
+            if(o.Frames){
+                // A folder named after the export, holding name_00001.png and so on.
+                var dir=Path.Combine(exportFolder,name);
+                try{Directory.CreateDirectory(dir);}catch(Exception ex){Note("Can't make the folder: "+ex.Message);return false;}
+                copy.OutputPath=Path.Combine(dir,name+"_%05d"+o.Extension);
+            }else copy.OutputPath=Path.Combine(exportFolder,name+o.Extension);
             exportQueue.Add(new ExportJob{Path=copy.OutputPath,Seq=seq,Options=copy});
         }
         ShowQueue();
@@ -339,7 +362,11 @@ public partial class EditorView {
         return Math.Clamp(Math.Round(mbps),2,150);
     }
     static string FormatName(string f)=>f switch{
-        "hevc"=>"MP4  ·  H.265 (HEVC)","prores"=>"MOV  ·  Apple ProRes","vp9"=>"WebM  ·  VP9","wav"=>"WAV  ·  sound only","mp3"=>"MP3  ·  sound only",_=>"MP4  ·  H.264"};
+        "hevc"=>"MP4  ·  H.265 (HEVC)","prores"=>"MOV  ·  Apple ProRes","dnxhr"=>"MOV  ·  Avid DNxHR","vp9"=>"WebM  ·  VP9",
+        "png"=>"PNG sequence  ·  8-bit","tiff"=>"TIFF sequence  ·  16-bit","wav"=>"WAV  ·  sound only","mp3"=>"MP3  ·  sound only",
+        "stems"=>"Sound stems  ·  a WAV per track",_=>"MP4  ·  H.264"};
+    static string DnxName(int k)=>k switch{0=>"DNxHR LB  ·  offline",1=>"DNxHR SQ",2=>"DNxHR HQ",3=>"DNxHR HQX  ·  10-bit",_=>"DNxHR 444  ·  10-bit"};
+    List<Edit.Track> StemTracks()=>Editor.Project.Tracks.Where(t=>t.Type=="audio"&&Editor.Project.Clips.Any(c=>c.TrackId==t.Id&&c.Type=="audio")).ToList();
     static string ProresName(int k)=>k switch{0=>"ProRes 422 Proxy",1=>"ProRes 422 LT",2=>"ProRes 422",_=>"ProRes 422 HQ"};
     static string SpeedName(string p)=>p switch{"veryfast"=>"Very fast","fast"=>"Fast","medium"=>"Medium  ·  smaller file",_=>"Slow  ·  smallest file"};
     static string AudioName(string c)=>c switch{"pcm"=>"PCM (uncompressed)","opus"=>"Opus","mp3"=>"MP3","none"=>"No sound",_=>"AAC"};

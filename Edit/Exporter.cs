@@ -23,13 +23,22 @@ public sealed class ExportOptions {
     public bool TenBit{get;set;}
     // ProRes: 0 Proxy, 1 LT, 2 422, 3 422 HQ.
     public int Prores{get;set;}=3;
+    // DNxHR: 0 LB, 1 SQ, 2 HQ, 3 HQX (10-bit), 4 444 (10-bit).
+    public int Dnx{get;set;}=2;
     // aac, pcm, opus, mp3 or none; "" picks the format's usual one.
     public string Audio{get;set;}="";
     public int AudioKbps{get;set;}=192;
-    public bool SoundOnly=>Format is "wav" or "mp3";
-    public string Extension=>Format switch{"prores"=>".mov","vp9"=>".webm","wav"=>".wav","mp3"=>".mp3",_=>".mp4"};
-    public string AudioCodec=>Audio!=""?Audio:Format switch{"prores"=>"pcm","vp9"=>"opus","wav"=>"pcm","mp3"=>"mp3",_=>"aac"};
-    public string PixelFormat=>Format switch{"prores"=>"yuv422p10le","hevc" or "vp9" when TenBit=>"yuv420p10le",_=>"yuv420p"};
+    // stems: one WAV per sound track (the page turns it into one job per track).
+    public bool SoundOnly=>Format is "wav" or "mp3" or "stems";
+    // png and tiff write a numbered frame per file (OutputPath holds a %05d pattern), with no sound.
+    public bool Frames=>Format is "png" or "tiff";
+    public string Extension=>Format switch{"prores" or "dnxhr"=>".mov","vp9"=>".webm","wav" or "stems"=>".wav","mp3"=>".mp3","png"=>".png","tiff"=>".tif",_=>".mp4"};
+    public string AudioCodec=>Frames?"none":Audio!=""?Audio:Format switch{"prores" or "dnxhr"=>"pcm","vp9"=>"opus","wav" or "stems"=>"pcm","mp3"=>"mp3",_=>"aac"};
+    public string PixelFormat=>Format switch{
+        "prores"=>"yuv422p10le",
+        "dnxhr"=>Dnx switch{3=>"yuv422p10le",4=>"yuv444p10le",_=>"yuv422p"},
+        "png"=>"rgb24","tiff"=>"rgb48le",
+        "hevc" or "vp9" when TenBit=>"yuv420p10le",_=>"yuv420p"};
 }
 
 // CutLite's FFmpeg exporter (lib/ffmpeg-exporter.js), ported line for line so a project renders the same:
@@ -201,7 +210,8 @@ static class Exporter {
         }else parts.Add($"anullsrc=r=48000:cl=stereo,atrim=0:{F3(total)}[aout]");
 
         // Sound-only exports leave the picture out of the graph (an unused output would be an error).
-        var graph=string.Join(';',o.SoundOnly?parts.Skip(soundFrom):parts);
+        // With no sound written (picture sequences, "No sound"), the sound chains stay out of the graph too.
+        var graph=string.Join(';',o.SoundOnly?parts.Skip(soundFrom):o.AudioCodec=="none"?parts.Take(soundFrom):parts);
         var args=new List<string>{"-y","-hide_banner","-loglevel","error","-progress","pipe:1"};
         foreach(var p in inputs){args.Add("-i");args.Add(p);}
         args.AddRange(["-filter_complex",graph]);
@@ -217,6 +227,8 @@ static class Exporter {
         }
         if(o.AudioCodec!="none")args.AddRange(AudioArgs(o));
         if(o.Extension is ".mp4" or ".mov")args.AddRange(["-movflags","+faststart"]);
+        // Editing formats carry a start timecode, as cameras and editors expect.
+        if(o.Format is "prores" or "dnxhr")args.AddRange(["-timecode","00:00:00:00"]);
         args.Add(o.OutputPath);
         return (args,total,graph);
     }
@@ -229,6 +241,15 @@ static class Exporter {
         switch(o.Format){
             case "prores":
                 a.AddRange(["-c:v","prores_ks","-profile:v",Math.Clamp(o.Prores,0,3).ToString(),"-vendor","apl0","-pix_fmt","yuv422p10le"]);
+                break;
+            case "dnxhr":
+                a.AddRange(["-c:v","dnxhd","-profile:v",new[]{"dnxhr_lb","dnxhr_sq","dnxhr_hq","dnxhr_hqx","dnxhr_444"}[Math.Clamp(o.Dnx,0,4)],"-pix_fmt",o.PixelFormat]);
+                break;
+            case "png":
+                a.AddRange(["-c:v","png","-pix_fmt","rgb24"]);
+                break;
+            case "tiff":
+                a.AddRange(["-c:v","tiff","-compression_algo","deflate","-pix_fmt","rgb48le"]);
                 break;
             case "vp9":
                 a.AddRange(["-c:v","libvpx-vp9","-row-mt","1","-deadline","good","-cpu-used",preset switch{"veryfast"=>"5","fast"=>"3","medium"=>"2",_=>"1"}]);
@@ -284,6 +305,13 @@ static class Exporter {
                 // Apple's ProRes data rates at 1080p29.97, scaled by pixels per second.
                 double mbps=o.Prores switch{0=>45,1=>102,2=>147,_=>220};
                 video=mbps*1e6*pixels/(1920*1080*29.97);
+            }else if(o.Format=="dnxhr"){
+                // Avid's DNxHR data rates at 1080p29.97.
+                double mbps=o.Dnx switch{0=>45,1=>145,2=>220,3=>220,_=>440};
+                video=mbps*1e6*pixels/(1920*1080*29.97);
+            }else if(o.Frames){
+                // Compressed PNG is about half of raw 8-bit RGB; deflated 16-bit TIFF about 60% of raw.
+                video=(o.Format=="png"?3*0.5:6*0.6)*8*pixels;
             }else if(o.Bitrate>0)video=o.Bitrate*1e6;
             else{
                 double bpp=0.10*Math.Pow(2,(18-o.Crf)/6.0);

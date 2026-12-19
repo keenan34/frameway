@@ -186,6 +186,9 @@ static class Tests {
             ("ProRes 422 HQ",new(){Format="prores",Prores=3},"prores"),
             ("VP9 quality",new(){Format="vp9",Crf=24,Preset="veryfast"},"vp9"),
             ("VP9 2-pass 2 Mbps",new(){Format="vp9",Bitrate=2,Passes=2,Preset="veryfast"},"vp9"),
+            ("DNxHR HQ",new(){Format="dnxhr",Dnx=2},"dnxhd"),
+            ("DNxHR HQX 10-bit",new(){Format="dnxhr",Dnx=3},"dnxhd"),
+            ("Sound stem",new(){Format="stems"},""),
             ("WAV sound only",new(){Format="wav"},""),
             ("MP3 sound only",new(){Format="mp3",AudioKbps=256},""),
         };
@@ -200,6 +203,18 @@ static class Tests {
             double size=File.Exists(o.OutputPath)?new FileInfo(o.OutputPath).Length:0,guess=Exporter.EstimateBytes(e.Project,o);
             bool ok=err==null&&got!=null&&(o.SoundOnly?!got.HasVideo&&got.HasAudio:got.HasVideo&&got.VideoCodec==codec&&got.HasAudio);
             Check($"export {name}",ok,err!=null?err.Split('\n').Last():got==null?"unreadable":$"{got.VideoCodec} {size/1e6:0.00} MB, estimate {guess/1e6:0.00} MB");
+        }
+        // Picture sequences: a folder of numbered frames, one per frame of the 6.5 s, 30 fps edit.
+        foreach(var (fmt,ext) in new[]{("png",".png"),("tiff",".tif")}){
+            var folder=Path.Combine(dir,"frames-"+fmt);
+            if(Directory.Exists(folder))Directory.Delete(folder,true);
+            Directory.CreateDirectory(folder);
+            var o=new ExportOptions{Format=fmt,OutputPath=Path.Combine(folder,"shot_%05d"+ext)};
+            var err=Exporter.Run(e.Project,o,_=>{},default).Result;
+            var frames=Directory.GetFiles(folder,"*"+ext);
+            var firstFrame=frames.Length>0?MediaInfo.Probe(frames.Order().First()):null;
+            Check($"export {fmt.ToUpperInvariant()} sequence",err==null&&Math.Abs(frames.Length-195)<=1&&firstFrame is {Width:1280,Height:720},
+                err?.Split('\n').Last()??$"{frames.Length} frames, first {firstFrame?.Width}x{firstFrame?.Height}");
         }
     }
 

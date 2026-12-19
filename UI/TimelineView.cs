@@ -65,6 +65,7 @@ sealed class TimelineView:FrameworkElement {
     static readonly Pen Head=Freeze(new Pen(Brushes.White,1.5));
     static readonly Pen Snap=Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0xFF,0xD5,0x66)),1){DashStyle=DashStyles.Dash});
     static readonly Pen Razor=Freeze(new Pen(new SolidColorBrush(Color.FromRgb(0xFF,0x7A,0x6B)),1));
+    static readonly Brush OutsideRange=Freeze(new SolidColorBrush(Color.FromArgb(0x3C,0,0,0)));
     static readonly Brush Shade=Freeze(new SolidColorBrush(Color.FromArgb(0x55,0,0,0)));
     static T Freeze<T>(T f) where T:Freezable{f.Freeze();return f;}
 
@@ -123,6 +124,15 @@ sealed class TimelineView:FrameworkElement {
         double pps=editor.PxPerSec;
         // Ruler: a label every 1, 2, 5 or 10 s depending on zoom, five ticks between.
         dc.DrawRectangle(RulerFill,null,new Rect(0,0,ActualWidth,Ruler));
+        // In/Out range: a band on the ruler, and the lanes outside it dimmed.
+        if(p.MarkIn is {} mi||p.MarkOut is not null){
+            double a=X(p.MarkIn??0),b=X(p.MarkOut??Math.Max(editor.TotalDuration,p.MarkIn??0));
+            var band=new SolidColorBrush(((SolidColorBrush)Accent).Color){Opacity=0.45};
+            dc.DrawRectangle(band,null,new Rect(Math.Max(0,a),Ruler-6,Math.Max(0,Math.Min(ActualWidth,b)-Math.Max(0,a)),6));
+            double lanes=LaneTop(p.Tracks.Count);
+            if(a>0)dc.DrawRectangle(OutsideRange,null,new Rect(0,Ruler,Math.Min(a,ActualWidth),lanes-Ruler));
+            if(b<ActualWidth)dc.DrawRectangle(OutsideRange,null,new Rect(Math.Max(0,b),Ruler,ActualWidth-Math.Max(0,b),lanes-Ruler));
+        }
         double major=pps<25?10:pps<55?5:pps<110?2:1,minor=major/5;
         for(double s=Math.Floor(T(0)/minor)*minor;X(s)<=ActualWidth;s+=minor){
             double x=Math.Round(X(s))+0.5;

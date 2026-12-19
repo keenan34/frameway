@@ -232,5 +232,16 @@ static class Tests {
         var back=Editor.Parse(json)!;
         Check("project survives a save and load",back.Clips.Count==e.Project.Clips.Count&&back.Media.Count==1&&json.Contains("\"sourceIn\""));
         Check("timecode",Editor.Timecode(3661.5,30)=="01:01:01:15",Editor.Timecode(3661.5,30));
+        // Range export: a 10 s clip from 2 s (source from 1 s, fades 1 s) cut to [4, 8) starts at 0, is 4 s long,
+        // its source moves on by 2 s, and the cut ends lose their fades; a clip outside the range drops out.
+        var r=new Editor();
+        var long10=r.AddToTimeline(new MediaItem{Id="m2",Path=@"C:\b.mov",Name="b.mov",Kind="video",HasVideo=true,Duration=20},"V1",2)[0];
+        r.Update(long10.Id,c=>{c.SourceIn=1;c.Duration=10;c.FadeIn=1;c.FadeOut=1;});
+        r.AddTitle(15);
+        var part=r.Project.Range(4,8);
+        var cut=part.Clips.Single();
+        Check("range cuts and shifts the clip",cut.Start==0&&Math.Abs(cut.Duration-4)<1e-9&&Math.Abs(cut.SourceIn-3)<1e-9&&cut.FadeIn==0&&cut.FadeOut==0,
+            $"start {cut.Start} dur {cut.Duration} in {cut.SourceIn} fades {cut.FadeIn}/{cut.FadeOut}");
+        Check("range leaves the original project alone",r.Project.Clips.Count==2&&r.Project.Clips[0].Duration==10);
     }
 }

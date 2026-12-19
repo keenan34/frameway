@@ -341,7 +341,8 @@ public partial class EditorView:UserControl {
         if(Keyboard.FocusedElement is TextBox){if(e.Key==Key.Escape)Focus();return;}
         bool ctrl=(Keyboard.Modifiers&ModifierKeys.Control)!=0,shift=(Keyboard.Modifiers&ModifierKeys.Shift)!=0;
         e.Handled=true;
-        switch(e.Key){
+        // With Alt held, WPF reports the key as Key.System and the real one in SystemKey.
+        switch(e.Key==Key.System?e.SystemKey:e.Key){
             case Key.Space:Playback.Toggle();break;
             case Key.K when ctrl:Editor.SplitAtPlayhead();break;
             case Key.K:Playback.Pause();break;
@@ -353,6 +354,9 @@ public partial class EditorView:UserControl {
             case Key.Home:Playback.Pause();Editor.SetPlayhead(0);break;
             case Key.End:Playback.Pause();Editor.SetPlayhead(Editor.TotalDuration);break;
             case Key.V:Editor.SetTool("select");break;
+            case Key.I:Editor.Project.MarkIn=Editor.Playhead;if(Editor.Project.MarkOut<=Editor.Playhead)Editor.Project.MarkOut=null;Note("In point set  (export a range from Export)");Timeline.InvalidateVisual();Dirty();break;
+            case Key.O:Editor.Project.MarkOut=Editor.Playhead;if(Editor.Project.MarkIn>=Editor.Playhead)Editor.Project.MarkIn=null;Note("Out point set  (export a range from Export)");Timeline.InvalidateVisual();Dirty();break;
+            case Key.X when (Keyboard.Modifiers&ModifierKeys.Alt)!=0:Editor.Project.MarkIn=Editor.Project.MarkOut=null;Note("In and Out cleared");Timeline.InvalidateVisual();Dirty();break;
             case Key.C:Editor.SetTool("razor");break;
             case Key.S when ctrl:SaveProject();Note("Saved");break;
             case Key.S:Editor.Snap=!Editor.Snap;Editor.Emit("ui");break;

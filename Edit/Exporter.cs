@@ -168,7 +168,9 @@ static class Exporter {
         int soundFrom=parts.Count;
 
         var tracks=AudioTracks(project.Tracks);
-        var audio=project.Clips.Where(c=>c.Type=="audio"&&!c.Muted&&tracks.TryGetValue(c.TrackId,out var ti)&&ti.active
+        // With the master muted no clip is heard: build no sound chains (unconnected ones would fail the graph,
+        // as they also did in CutLite) and fall through to silence below.
+        var audio=project.MasterMuted?[]:project.Clips.Where(c=>c.Type=="audio"&&!c.Muted&&tracks.TryGetValue(c.TrackId,out var ti)&&ti.active
             &&c.MediaId!=null&&media.TryGetValue(c.MediaId,out var m)&&m.Path!=""&&m.HasAudio).ToList();
         var labels=new List<string>();int astep=0;
         foreach(var clip in audio){

@@ -19,7 +19,30 @@ public sealed class Sequence {
         new(){Id="A2",Name="A2",Type="audio"}];
     public List<Clip> Clips{get;set;}=[];
     public List<MediaItem> Media{get;set;}=[];
+    // In and Out points for exporting part of the timeline (seconds; null = not set).
+    public double? MarkIn{get;set;}
+    public double? MarkOut{get;set;}
     [JsonExtensionData] public Dictionary<string,JsonElement>? Extra{get;set;}
+
+    // A copy holding only [from, to): clips are cut to the range and moved so the range starts at 0,
+    // with their source points, fades and links adjusted, exactly as a split at both ends would.
+    public Sequence Range(double from,double to){
+        var copy=JsonSerializer.Deserialize<Sequence>(JsonSerializer.Serialize(this,Editor.Json),Editor.Json)!;
+        copy.MarkIn=copy.MarkOut=null;
+        var kept=new List<Clip>();
+        foreach(var c in copy.Clips){
+            double s=Math.Max(c.Start,from),e=Math.Min(c.End,to);
+            if(e-s<0.001)continue;
+            double speed=c.Speed==0?1:c.Speed;
+            if(s>c.Start){c.SourceIn+=(s-c.Start)*speed;c.FadeIn=0;c.DissolveIn=0;}
+            if(e<c.End){c.FadeOut=0;c.DissolveOut=0;}
+            c.Start=s-from;c.Duration=e-s;
+            c.FadeIn=Math.Min(c.FadeIn,c.Duration);c.FadeOut=Math.Min(c.FadeOut,c.Duration);
+            kept.Add(c);
+        }
+        copy.Clips=kept;
+        return copy;
+    }
 }
 public sealed class Track {
     public string Id{get;set;}="";

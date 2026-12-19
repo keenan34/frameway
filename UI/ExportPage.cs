@@ -29,9 +29,11 @@ public partial class EditorView {
         if(Editor.Project.Clips.Count==0){Note("Add clips to the timeline first");return;}
         Playback.Pause();
         var p=Editor.Project;
-        exportSettings??=new ExportOptions{Width=p.Width,Height=p.Height,Fps=p.Fps};
-        exportName??=string.Concat(p.Name.Split(Path.GetInvalidFileNameChars()));
         if(!gpuChecked){gpuChecked=true;gpuReady=await Exporter.GpuAvailable();}
+        // NVIDIA encoding by default when this PC has it: several times faster than the CPU encoder.
+        exportSettings??=new ExportOptions{Width=p.Width,Height=p.Height,Fps=p.Fps,Gpu=gpuReady};
+        exportName??=string.Concat(p.Name.Split(Path.GetInvalidFileNameChars()));
+        if(exportRange=="inout"&&!(p.MarkIn.HasValue||p.MarkOut.HasValue))exportRange="all";
         BuildExport();
         ExportFrame.Width=900;
         ExportLayer.Visibility=Visibility.Visible;
@@ -80,6 +82,15 @@ public partial class EditorView {
             presets.Children.Add(b);
         }
         form.Children.Add(presets);
+
+        // Range
+        Head(form,"What to export");
+        bool marked=p.MarkIn.HasValue||p.MarkOut.HasValue;
+        var (ri,ro)=MarkRange();
+        Row(form,"Range",Pick(RangeName(exportRange),new (string,Action,bool)[]{
+            ("Whole timeline",()=>exportRange="all",exportRange=="all"),
+            (marked?$"In to Out  ·  {Editor.Timecode(ri,p.Fps)} – {Editor.Timecode(ro,p.Fps)}":"In to Out  ·  set points with I and O first",()=>{if(marked)exportRange="inout";},exportRange=="inout"),
+            ($"Each clip as its own file  ·  {ClipRanges().Count} files",()=>exportRange="clips",exportRange=="clips")}));
 
         // Video
         Head(form,o.SoundOnly?"Format":"Video");
@@ -148,54 +159,132 @@ public partial class EditorView {
         sizeNote=Label("",11,"TextTertiary");side.Children.Add(sizeNote);
         detailText=Label("",12,"TextSecondary");detailText.Margin=new Thickness(0,14,0,0);detailText.LineHeight=20;
         side.Children.Add(detailText);
-        var rail=new Border{Height=6,CornerRadius=new CornerRadius(3),Margin=new Thickness(0,18,0,6),Background=new SolidColorBrush(Color.FromArgb(0x1E,255,255,255)),Visibility=Visibility.Collapsed};
-        var fill=new Border{Width=0,HorizontalAlignment=HorizontalAlignment.Left,CornerRadius=new CornerRadius(3)};fill.SetResourceReference(Border.BackgroundProperty,"Accent");
-        rail.Child=fill;side.Children.Add(rail);
-        var status=Label("",12,"TextSecondary");side.Children.Add(status);
         var render=new Button{Content="Render",Height=36,Margin=new Thickness(0,16,0,0),HorizontalAlignment=HorizontalAlignment.Stretch};render.SetResourceReference(StyleProperty,"AccentButton");
-        var close=new Button{Content="Cancel",Height=32,Margin=new Thickness(0,8,0,0),HorizontalAlignment=HorizontalAlignment.Stretch};close.SetResourceReference(StyleProperty,"Standard");
-        side.Children.Add(render);side.Children.Add(close);
+        var queueIt=new Button{Content="Add to queue",Height=32,Margin=new Thickness(0,8,0,0),HorizontalAlignment=HorizontalAlignment.Stretch};queueIt.SetResourceReference(StyleProperty,"Standard");
+        var close=new Button{Content="Close",Height=32,Margin=new Thickness(0,8,0,0),HorizontalAlignment=HorizontalAlignment.Stretch};close.SetResourceReference(StyleProperty,"Standard");
+        Hint.SetText(queueIt,"Line up several exports (different formats, ranges or settings); they run one after another");
+        side.Children.Add(render);side.Children.Add(queueIt);side.Children.Add(close);
+        queueList=new StackPanel{Margin=new Thickness(0,16,0,0)};
+        side.Children.Add(queueList);
         columns.Children.Add(summary);
         ExportCard.Children.Add(columns);
         UpdateSummary();
+        ShowQueue();
+        close.Click+=(_,_)=>HideExport();
+        render.Click+=(_,_)=>{if(Enqueue())RunQueue();};
+        queueIt.Click+=(_,_)=>{if(Enqueue())Note("Added to the export queue");};
+    }
 
-        close.Click+=(_,_)=>{if(exporting)exportStop?.Cancel();else HideExport();};
-        render.Click+=async(_,_)=>{
-            if(render.Tag is string done){Process.Start(new ProcessStartInfo("explorer.exe",$"/select,\"{done}\""){UseShellExecute=true});return;}
-            var file=(exportName??"").Trim();
-            if(file==""){status.Text="Give the file a name.";return;}
-            if(file.EndsWith(o.Extension,StringComparison.OrdinalIgnoreCase))file=file[..^o.Extension.Length];
-            try{Directory.CreateDirectory(exportFolder);}catch(Exception ex){status.Text="Can't use that folder: "+ex.Message;return;}
-            o.OutputPath=Path.Combine(exportFolder,file+o.Extension);
-            exporting=true;exportStop=new();render.IsEnabled=false;close.Content="Stop";
-            rail.Visibility=Visibility.Visible;status.Text=Exporter.TwoPass(o)?"Pass 1 of 2…":"Rendering…";
+    // ── Ranges ──
+    string exportRange="all";
+    static string RangeName(string r)=>r switch{"inout"=>"In to Out","clips"=>"Each clip as its own file",_=>"Whole timeline"};
+    (double from,double to) MarkRange(){
+        var p=Editor.Project;double total=Editor.TotalDuration;
+        double a=Math.Clamp(p.MarkIn??0,0,total),b=Math.Clamp(p.MarkOut??total,0,total);
+        return a<b?(a,b):(0,total);
+    }
+    // Every picture clip (V1 and V2, titles left out) in timeline order, as its own range.
+    List<(double from,double to,string name)> ClipRanges()=>Editor.Project.Clips.Where(c=>c.Type is "video" or "image")
+        .OrderBy(c=>c.Start).Select(c=>(c.Start,c.End,Path.GetFileNameWithoutExtension(c.Name))).ToList();
+    // What the current settings would render: (project to render, file name without extension).
+    List<(Sequence seq,string file)> Jobs(string baseName){
+        var p=Editor.Project;
+        if(exportRange=="inout"){var (a,b)=MarkRange();return [(p.Range(a,b),baseName)];}
+        if(exportRange=="clips")return ClipRanges().Select((r,i)=>(p.Range(r.from,r.to),$"{baseName}_{i+1:00}")).ToList();
+        return [(p,baseName)];
+    }
+
+    // ── Render queue: jobs run one at a time in the background, even with this page closed. ──
+    sealed class ExportJob {
+        public required string Path;public required Sequence Seq;public required ExportOptions Options;
+        public string State="Waiting";public int Progress;public bool Done,Failed;public double Bytes;
+    }
+    readonly List<ExportJob> exportQueue=[];
+    StackPanel? queueList;
+    bool queueRunning;
+    bool Enqueue(){
+        var o=exportSettings!;
+        var file=(exportName??"").Trim();
+        if(file==""){Note("Give the file a name");return false;}
+        if(file.EndsWith(o.Extension,StringComparison.OrdinalIgnoreCase))file=file[..^o.Extension.Length];
+        try{Directory.CreateDirectory(exportFolder);}catch(Exception ex){Note("Can't use that folder: "+ex.Message);return false;}
+        foreach(var (seq,name) in Jobs(file)){
+            var copy=System.Text.Json.JsonSerializer.Deserialize<ExportOptions>(System.Text.Json.JsonSerializer.Serialize(o))!;
+            copy.OutputPath=Path.Combine(exportFolder,name+o.Extension);
+            exportQueue.Add(new ExportJob{Path=copy.OutputPath,Seq=seq,Options=copy});
+        }
+        ShowQueue();
+        return true;
+    }
+    async void RunQueue(){
+        if(queueRunning)return;
+        queueRunning=true;exporting=true;
+        while(exportQueue.FirstOrDefault(j=>!j.Done&&!j.Failed) is {} job){
+            exportStop=new();
+            job.State=Exporter.TwoPass(job.Options)?"Pass 1 of 2":"Rendering";
             var watch=Stopwatch.StartNew();
             string? error;
             try{
-                error=await Exporter.Run(Editor.Project,o,pct=>Dispatcher.Invoke(()=>{
-                    fill.Width=rail.ActualWidth*pct/100;
+                error=await Exporter.Run(job.Seq,job.Options,pct=>Dispatcher.Invoke(()=>{
+                    job.Progress=pct;
                     double left=pct>2?watch.Elapsed.TotalSeconds*(100-pct)/pct:0;
-                    string pass=Exporter.TwoPass(o)?(pct<50?"Pass 1 of 2  ·  ":"Pass 2 of 2  ·  "):"";
-                    status.Text=pct>=100?"Finishing…":$"{pass}{pct}%"+(left>1?$"  ·  about {(left>=60?$"{left/60:0} min":$"{left:0} s")} left":"");
+                    string pass=Exporter.TwoPass(job.Options)?(pct<50?"Pass 1 of 2  ·  ":"Pass 2 of 2  ·  "):"";
+                    job.State=$"{pass}{pct}%"+(left>1?$"  ·  {(left>=60?$"{left/60:0} min":$"{left:0} s")} left":"");
+                    ShowQueue();
                 }),exportStop.Token);
             }catch(OperationCanceledException){error="Stopped";}
-            exporting=false;render.IsEnabled=true;close.Content="Close";
-            if(error==null){
-                double real=File.Exists(o.OutputPath)?new FileInfo(o.OutputPath).Length:0;
-                status.Text=$"Saved {Path.GetFileName(o.OutputPath)}  ·  {Bytes(real)}  ·  {watch.Elapsed.TotalSeconds:0} s";
-                render.Content="Show in folder";render.Tag=o.OutputPath;
-            }else{
-                fill.Width=0;
-                status.Text=error=="Stopped"?"Export stopped.":"Export failed: "+error.Split('\n').Last().Trim();
-                try{if(File.Exists(o.OutputPath)&&error=="Stopped")File.Delete(o.OutputPath);}catch{}
+            if(error==null){job.Done=true;job.Bytes=File.Exists(job.Path)?new FileInfo(job.Path).Length:0;job.State=$"Done  ·  {Bytes(job.Bytes)}  ·  {watch.Elapsed.TotalSeconds:0} s";}
+            else{job.Failed=true;job.State=error=="Stopped"?"Stopped":"Failed: "+error.Split('\n').Last().Trim();try{if(error=="Stopped"&&File.Exists(job.Path))File.Delete(job.Path);}catch{}}
+            ShowQueue();
+        }
+        queueRunning=false;exporting=false;
+        int done=exportQueue.Count(j=>j.Done);
+        Note(done==1?"Export finished":$"{done} exports finished");
+        ShowQueue();
+    }
+    void ShowQueue(){
+        // Progress also shows in the top bar, so it can be followed with the export page closed.
+        var running=exportQueue.FirstOrDefault(j=>!j.Done&&!j.Failed&&j.Progress>0);
+        if(running!=null){
+            int index=exportQueue.IndexOf(running)+1;
+            Saved.Text=$"Exporting {index} of {exportQueue.Count}  ·  {running.Progress}%";
+        }
+        if(queueList==null)return;
+        queueList.Children.Clear();
+        if(exportQueue.Count==0)return;
+        var head=new DockPanel{Margin=new Thickness(0,0,0,6)};
+        var clear=new Button{Content="Clear finished",Height=24,Padding=new Thickness(8,0,8,0),FontSize=11};clear.SetResourceReference(StyleProperty,"Standard");
+        clear.Click+=(_,_)=>{exportQueue.RemoveAll(j=>j.Done||j.Failed);ShowQueue();};
+        DockPanel.SetDock(clear,Dock.Right);head.Children.Add(clear);
+        head.Children.Add(Label($"QUEUE  ·  {exportQueue.Count}",11,"TextTertiary",true));
+        queueList.Children.Add(head);
+        foreach(var job in exportQueue){
+            var row=new DockPanel{Margin=new Thickness(0,0,0,8)};
+            var act=new Button{Height=24,Width=28,Padding=new Thickness(0),FontSize=11};act.SetResourceReference(StyleProperty,"Standard");
+            if(job.Done){act.Content="\uE838";Hint.SetText(act,"Show in folder");act.Click+=(_,_)=>Process.Start(new ProcessStartInfo("explorer.exe",$"/select,\"{job.Path}\""){UseShellExecute=true});}
+            else if(job.Failed){act.Content="\uE711";Hint.SetText(act,"Remove");act.Click+=(_,_)=>{exportQueue.Remove(job);ShowQueue();};}
+            else if(job.Progress>0||job.State.Contains("Pass")||job.State.Contains('%')){act.Content="\uE71A";Hint.SetText(act,"Stop this export");act.Click+=(_,_)=>exportStop?.Cancel();}
+            else{act.Content="\uE711";Hint.SetText(act,"Remove from the queue");act.Click+=(_,_)=>{exportQueue.Remove(job);ShowQueue();};}
+            act.SetResourceReference(System.Windows.Controls.Control.FontFamilyProperty,"FontIcons");
+            DockPanel.SetDock(act,Dock.Right);row.Children.Add(act);
+            var text=new StackPanel{Margin=new Thickness(0,0,8,0)};
+            var n=Label(Path.GetFileName(job.Path),12,"TextPrimary");n.TextWrapping=TextWrapping.NoWrap;n.TextTrimming=TextTrimming.CharacterEllipsis;
+            text.Children.Add(n);
+            text.Children.Add(Label(job.State,11,job.Failed?"TextSecondary":"TextTertiary"));
+            if(!job.Done&&!job.Failed&&job.Progress>0){
+                var rail=new Border{Height=4,CornerRadius=new CornerRadius(2),Margin=new Thickness(0,4,0,0),Background=new SolidColorBrush(Color.FromArgb(0x1E,255,255,255))};
+                var fill=new Border{CornerRadius=new CornerRadius(2),HorizontalAlignment=HorizontalAlignment.Left,Width=Math.Max(0,180*job.Progress/100.0)};
+                fill.SetResourceReference(Border.BackgroundProperty,"Accent");rail.Child=fill;text.Children.Add(rail);
             }
-        };
+            row.Children.Add(text);
+            queueList.Children.Add(row);
+        }
     }
 
     void UpdateSummary(){
         var o=exportSettings!;
         if(sizeText==null||sizeNote==null||detailText==null)return;
-        double bytes=Exporter.EstimateBytes(Editor.Project,o);
+        double bytes=Jobs("x").Sum(j=>Exporter.EstimateBytes(j.seq,o));
         bool exact=o.SoundOnly||o.Bitrate>0||o.Format=="prores";
         sizeText.Text=(exact?"":"≈ ")+Bytes(bytes);
         sizeNote.Text=o.SoundOnly||o.Bitrate>0?"from the bitrate and length":o.Format=="prores"?"ProRes data rate; flat footage comes out smaller":"rough guess: in quality mode the size follows the footage's detail and motion";
@@ -209,7 +298,8 @@ public partial class EditorView {
             }
         }
         lines.Add("Sound: "+AudioName(o.AudioCodec)+(o.AudioCodec is "aac" or "opus" or "mp3"?$" {o.AudioKbps} kbps":""));
-        lines.Add($"{Editor.TotalDuration:0.0} s");
+        var jobs=Jobs("x");
+        lines.Add(jobs.Count>1?$"{jobs.Count} files  ·  {jobs.Sum(j=>Exporter.TotalDuration(j.seq)):0.0} s in all":$"{Exporter.TotalDuration(jobs[0].seq):0.0} s");
         detailText.Text=string.Join("\n",lines);
     }
 

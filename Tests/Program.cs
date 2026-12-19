@@ -204,6 +204,26 @@ static class Tests {
             bool ok=err==null&&got!=null&&(o.SoundOnly?!got.HasVideo&&got.HasAudio:got.HasVideo&&got.VideoCodec==codec&&got.HasAudio);
             Check($"export {name}",ok,err!=null?err.Split('\n').Last():got==null?"unreadable":$"{got.VideoCodec} {size/1e6:0.00} MB, estimate {guess/1e6:0.00} MB");
         }
+        // Fast copy: cut a camera-like clip (keyframe every 0.5 s) into two pieces with the middle taken out.
+        var gop=Path.Combine(dir,"gop.mp4");
+        Make("-f","lavfi","-i","testsrc2=s=1280x720:r=30:d=6","-f","lavfi","-i","sine=f=330:d=6","-c:v","libx264","-g","15","-pix_fmt","yuv420p","-c:a","aac","-shortest",gop);
+        var g=MediaInfo.Probe(gop)!;
+        var ce=new Editor();ce.SetResolution(1280,720,30);
+        ce.AddToTimeline(g,"V1",0);
+        ce.SetPlayhead(2);ce.Select([]);ce.SplitAtPlayhead();
+        ce.SetPlayhead(4);ce.Select([]);ce.SplitAtPlayhead();
+        ce.Select(ce.Project.Clips.Where(c=>Math.Abs(c.Start-2)<1e-6).Select(c=>c.Id).ToList(),false);
+        ce.DeleteSelected(ripple:true);
+        var blocker=Exporter.CopyBlocker(ce.Project);
+        Check("fast copy is offered for untouched cuts",blocker==null,blocker??"");
+        var co=new ExportOptions{Format="copy",CopyExtension=".mp4",OutputPath=Path.Combine(dir,"fastcopy.mp4")};
+        var sw=Stopwatch.StartNew();
+        var cerr=Exporter.Run(ce.Project,co,_=>{},default).Result;
+        var cp=cerr==null?MediaInfo.Probe(co.OutputPath):null;
+        Check("fast copy joins the cuts without re-encoding",cp is {VideoCodec:"h264",HasAudio:true}&&Math.Abs(cp.Duration-4)<0.6,
+            cerr?.Split((char)10).Last()??$"{cp?.Duration:0.00} s (edit is 4.00 s), {sw.Elapsed.TotalSeconds:0.0} s to make");
+        ce.Update(ce.Project.Clips.First(c=>c.Type=="video").Id,c=>c.Conversion="vlog709");
+        Check("fast copy is refused for a graded clip",Exporter.CopyBlocker(ce.Project)=="a clip is graded");
         // Picture sequences: a folder of numbered frames, one per frame of the 6.5 s, 30 fps edit.
         foreach(var (fmt,ext) in new[]{("png",".png"),("tiff",".tif")}){
             var folder=Path.Combine(dir,"frames-"+fmt);

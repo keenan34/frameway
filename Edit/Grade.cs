@@ -128,6 +128,27 @@ static class Grade {
         }
         return files;
     }
+    // The clip's whole grade as ONE LUT (the conversion/correction table with the look sampled on top),
+    // for GPU processing, which applies a single LUT. Null when the clip isn't graded.
+    public static string? Combined(Clip clip){
+        var files=Files(clip);
+        if(files.Count==0)return null;
+        if(files.Count==1)return files[0];
+        var key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|",files)))).ToLowerInvariant();
+        var file=Path.Combine(Folder,"both-"+key[..32]+".cube");
+        if(File.Exists(file))return file;
+        var a=Cube.Load(files[0]);var b=Cube.Load(files[1]);
+        if(a==null||b==null)return files[0];
+        int n=a.Size;
+        var part=file+".part";
+        Cube.Write(part,n,a.Min,a.Max,(r,g,bl,o)=>{
+            int i=r+g*n+bl*n*n;
+            b.Sample(a.Rgb[i*3],a.Rgb[i*3+1],a.Rgb[i*3+2],o);
+        });
+        File.Move(part,file,true);
+        return file;
+    }
+    public static string Relative(string file)=>Path.GetRelativePath(Media.Root,file).Replace(Path.DirectorySeparatorChar,'/');
     public static IEnumerable<string> Filters(Clip clip)=>
         Files(clip).Select(f=>"lut3d=file="+Path.GetRelativePath(Media.Root,f).Replace('\\','/')+":interp=trilinear");
     public static bool Graded(Clip clip)=>!string.IsNullOrEmpty(clip.Conversion)||!Normalize(clip.Grade).Empty||clip.Lut is {} l&&File.Exists(l);

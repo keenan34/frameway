@@ -94,8 +94,19 @@ public partial class EditorView {
 
         // Video
         Head(form,o.SoundOnly?"Format":"Video");
-        Row(form,"Format",Pick(FormatName(o.Format),new[]{"h264","hevc","prores","dnxhr","vp9","png","tiff","wav","mp3","stems"}.Select(f=>(FormatName(f),(Action)(()=>{o.Format=f;if(f is not ("h264" or "hevc"))o.Gpu=false;o.Audio="";}),o.Format==f))));
-        if(!o.SoundOnly){
+        // Fast copy only when every job qualifies (the range or each clip may qualify when the whole timeline doesn't).
+        var blocker=Jobs("x").Select(j=>Exporter.CopyBlocker(j.seq)).FirstOrDefault(b=>b!=null);
+        if(o.Format=="copy"&&blocker!=null)o.Format="h264";
+        var formats=new List<(string,Action,bool)>{(blocker==null?"Match source  ·  fast copy, no re-encoding":"Match source  ·  not available: "+blocker,
+            ()=>{if(blocker==null){o.Format="copy";o.Audio="";}},o.Format=="copy")};
+        formats.AddRange(new[]{"h264","hevc","prores","dnxhr","vp9","png","tiff","wav","mp3","stems"}.Select(f=>(FormatName(f),(Action)(()=>{o.Format=f;if(f is not ("h264" or "hevc"))o.Gpu=false;o.Audio="";}),o.Format==f)));
+        Row(form,"Format",Pick(FormatName(o.Format),formats));
+        if(o.Format=="copy"){
+            o.CopyExtension=Exporter.CopySourceExtension(Jobs("x")[0].seq)??".mov";
+            var note=Label("The cuts are copied as they are: no quality loss, done in seconds. Each cut starts on the source's keyframe before your in point, so it may begin a few frames early.",11,"TextTertiary");
+            note.Margin=new Thickness(96,0,0,8);form.Children.Add(note);
+        }
+        if(!o.SoundOnly&&o.Format!="copy"){
             if(o.Format is "h264" or "hevc")
                 Row(form,"Encoder",Pick(o.Gpu?"NVIDIA GPU (NVENC)":"CPU",new (string,Action,bool)[]{
                     ("CPU  ·  best quality for the size",()=>o.Gpu=false,!o.Gpu),
@@ -123,6 +134,9 @@ public partial class EditorView {
                 }else Slide(form,"Quality",35-o.Crf,0,23,v=>QualityName(35-(int)Math.Round(v)),v=>o.Crf=35-(int)Math.Round(v),1);
                 Row(form,"Speed",Pick(SpeedName(o.Preset),new[]{"veryfast","fast","medium","slow"}.Select(sp=>(SpeedName(sp),(Action)(()=>o.Preset=sp),o.Preset==sp))));
             }
+            Row(form,"Processing",Pick(o.GpuProcess?"GPU (Vulkan)":"CPU",[
+                ("CPU  ·  as fast on a strong processor (measured on this PC)",()=>o.GpuProcess=false,!o.GpuProcess),
+                ("GPU (Vulkan)  ·  resize and color on the graphics card, GPU decoding where possible",()=>o.GpuProcess=true,o.GpuProcess)]));
             var sizes=new List<(int w,int h,string name)>{(p.Width,p.Height,"Sequence"),(3840,2160,"4K UHD"),(2560,1440,"1440p"),(1920,1080,"1080p"),(1280,720,"720p"),(1080,1920,"Vertical 1080×1920"),(1080,1350,"4:5 1080×1350"),(1080,1080,"Square 1080")};
             if(!sizes.Skip(1).Any(s=>s.w==o.Width&&s.h==o.Height)&&!(o.Width==p.Width&&o.Height==p.Height))sizes.Add((o.Width,o.Height,"Custom"));
             Row(form,"Size",Pick($"{o.Width} × {o.Height}",sizes.Select(s=>($"{s.name}  ·  {s.w} × {s.h}",(Action)(()=>{o.Width=s.w;o.Height=s.h;}),o.Width==s.w&&o.Height==s.h))));
@@ -130,12 +144,13 @@ public partial class EditorView {
         }
 
         // Sound
-        Head(form,"Sound");
+        if(o.Format!="copy")Head(form,"Sound");
         var codecs=o.Format switch{
             "prores" or "dnxhr"=>new[]{"pcm","aac","none"},"vp9"=>new[]{"opus","none"},"wav" or "stems"=>new[]{"pcm"},"mp3"=>new[]{"mp3"},"png" or "tiff"=>new[]{"none"},_=>new[]{"aac","none"}};
-        if(o.Format=="stems"){var sn=Label("One 24-bit WAV per sound track ("+string.Join(", ",StemTracks().Select(t=>t.Name))+"), each with its own volume, pan and fades.",11,"TextTertiary");sn.Margin=new Thickness(96,0,0,8);form.Children.Add(sn);}
+        if(o.Format=="copy"){}
+        else if(o.Format=="stems"){var sn=Label("One 24-bit WAV per sound track ("+string.Join(", ",StemTracks().Select(t=>t.Name))+"), each with its own volume, pan and fades.",11,"TextTertiary");sn.Margin=new Thickness(96,0,0,8);form.Children.Add(sn);}
         else Row(form,"Codec",Pick(AudioName(o.AudioCodec),codecs.Select(c=>(AudioName(c),(Action)(()=>o.Audio=c),o.AudioCodec==c))));
-        if(o.AudioCodec is "aac" or "opus" or "mp3")
+        if(o.Format!="copy"&&o.AudioCodec is "aac" or "opus" or "mp3")
             Row(form,"Bitrate",Pick($"{o.AudioKbps} kbps",new[]{128,192,256,320}.Select(k=>($"{k} kbps"+(k==192?"  (default)":""),(Action)(()=>o.AudioKbps=k),o.AudioKbps==k))));
 
         // File
@@ -307,12 +322,13 @@ public partial class EditorView {
     void UpdateSummary(){
         var o=exportSettings!;
         if(sizeText==null||sizeNote==null||detailText==null)return;
-        double bytes=Jobs("x").Sum(j=>Exporter.EstimateBytes(j.seq,o));
-        bool exact=o.SoundOnly||o.Bitrate>0||o.Format=="prores";
+        double bytes=Jobs("x").Sum(j=>o.Format=="copy"?Exporter.CopyBytes(j.seq):Exporter.EstimateBytes(j.seq,o));
+        bool exact=o.SoundOnly||o.Bitrate>0||o.Format is "prores" or "copy";
         sizeText.Text=(exact?"":"≈ ")+Bytes(bytes);
-        sizeNote.Text=o.SoundOnly||o.Bitrate>0?"from the bitrate and length":o.Format=="prores"?"ProRes data rate; flat footage comes out smaller":"rough guess: in quality mode the size follows the footage's detail and motion";
+        sizeNote.Text=o.Format=="copy"?"the source footage's own size":o.SoundOnly||o.Bitrate>0?"from the bitrate and length":o.Format=="prores"?"ProRes data rate; flat footage comes out smaller":"rough guess: in quality mode the size follows the footage's detail and motion";
         var lines=new List<string>{FormatName(o.Format)};
-        if(!o.SoundOnly){
+        if(o.Format=="copy")lines.Add("Copied as recorded, no re-encoding");
+        else if(!o.SoundOnly){
             lines.Add($"{o.Width} × {o.Height}  ·  {Fps(o.Fps)} fps");
             if(o.Format=="prores")lines.Add(ProresName(o.Prores));
             else{
@@ -320,7 +336,7 @@ public partial class EditorView {
                 lines.Add(o.Bitrate>0?$"{o.Bitrate:0} Mbps"+(Exporter.TwoPass(o)?"  ·  2 passes":o.Passes>1&&o.Gpu?"  ·  multipass":""):QualityName(o.Crf));
             }
         }
-        lines.Add("Sound: "+AudioName(o.AudioCodec)+(o.AudioCodec is "aac" or "opus" or "mp3"?$" {o.AudioKbps} kbps":""));
+        if(o.Format!="copy")lines.Add("Sound: "+AudioName(o.AudioCodec)+(o.AudioCodec is "aac" or "opus" or "mp3"?$" {o.AudioKbps} kbps":""));
         var jobs=Jobs("x");
         lines.Add(jobs.Count>1?$"{jobs.Count} files  ·  {jobs.Sum(j=>Exporter.TotalDuration(j.seq)):0.0} s in all":$"{Exporter.TotalDuration(jobs[0].seq):0.0} s");
         detailText.Text=string.Join("\n",lines);
@@ -362,6 +378,7 @@ public partial class EditorView {
         return Math.Clamp(Math.Round(mbps),2,150);
     }
     static string FormatName(string f)=>f switch{
+        "copy"=>"Match source  ·  fast copy",
         "hevc"=>"MP4  ·  H.265 (HEVC)","prores"=>"MOV  ·  Apple ProRes","dnxhr"=>"MOV  ·  Avid DNxHR","vp9"=>"WebM  ·  VP9",
         "png"=>"PNG sequence  ·  8-bit","tiff"=>"TIFF sequence  ·  16-bit","wav"=>"WAV  ·  sound only","mp3"=>"MP3  ·  sound only",
         "stems"=>"Sound stems  ·  a WAV per track",_=>"MP4  ·  H.264"};

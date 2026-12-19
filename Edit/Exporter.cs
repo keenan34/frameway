@@ -28,11 +28,16 @@ public sealed class ExportOptions {
     // aac, pcm, opus, mp3 or none; "" picks the format's usual one.
     public string Audio{get;set;}="";
     public int AudioKbps{get;set;}=192;
+    // Resize and grade on the GPU (libplacebo through Vulkan) and decode with the GPU where the format
+    // allows, instead of FFmpeg's CPU filters. Off by default so the plain export stays CutLite's.
+    public bool GpuProcess{get;set;}
+    // Fast copy: the source's own container (".mov" or ".mp4"), set by the page.
+    public string CopyExtension{get;set;}=".mov";
     // stems: one WAV per sound track (the page turns it into one job per track).
     public bool SoundOnly=>Format is "wav" or "mp3" or "stems";
     // png and tiff write a numbered frame per file (OutputPath holds a %05d pattern), with no sound.
     public bool Frames=>Format is "png" or "tiff";
-    public string Extension=>Format switch{"prores" or "dnxhr"=>".mov","vp9"=>".webm","wav" or "stems"=>".wav","mp3"=>".mp3","png"=>".png","tiff"=>".tif",_=>".mp4"};
+    public string Extension=>Format switch{"copy"=>CopyExtension,"prores" or "dnxhr"=>".mov","vp9"=>".webm","wav" or "stems"=>".wav","mp3"=>".mp3","png"=>".png","tiff"=>".tif",_=>".mp4"};
     public string AudioCodec=>Frames?"none":Audio!=""?Audio:Format switch{"prores" or "dnxhr"=>"pcm","vp9"=>"opus","wav" or "stems"=>"pcm","mp3"=>"mp3",_=>"aac"};
     public string PixelFormat=>Format switch{
         "prores"=>"yuv422p10le",
@@ -155,8 +160,14 @@ static class Exporter {
                 }
                 double scale=Clamp(clip.Scale==0?1:clip.Scale,0.1,4);
                 double tw=Math.Max(2,Round(width*scale/2)*2),th=Math.Max(2,Round(height*scale/2)*2);
-                f.Add($"scale={N(tw)}:{N(th)}:force_original_aspect_ratio=decrease");
-                f.AddRange(Grade.Filters(clip));f.Add("format=rgba");
+                if(o.GpuProcess){
+                    // One GPU pass: high-quality resize (Mitchell down, Spline36 up) and the clip's whole grade as one LUT.
+                    var lut=Grade.Combined(clip);
+                    f.Add($"libplacebo=w={N(tw)}:h={N(th)}:force_original_aspect_ratio=decrease:format=rgba"+(lut!=null?$":lut={Grade.Relative(lut)}:lut_type=normalized":""));
+                }else{
+                    f.Add($"scale={N(tw)}:{N(th)}:force_original_aspect_ratio=decrease");
+                    f.AddRange(Grade.Filters(clip));f.Add("format=rgba");
+                }
                 double opacity=Clamp(clip.Opacity,0,1);
                 if(opacity<0.999)f.Add($"colorchannelmixer=aa={F3(opacity)}");
                 double fadeIn=Math.Max(clip.FadeIn,clip.DissolveIn),fadeOut=Math.Max(clip.FadeOut,clip.DissolveOut);
@@ -213,7 +224,8 @@ static class Exporter {
         // With no sound written (picture sequences, "No sound"), the sound chains stay out of the graph too.
         var graph=string.Join(';',o.SoundOnly?parts.Skip(soundFrom):o.AudioCodec=="none"?parts.Take(soundFrom):parts);
         var args=new List<string>{"-y","-hide_banner","-loglevel","error","-progress","pipe:1"};
-        foreach(var p in inputs){args.Add("-i");args.Add(p);}
+        // GPU decoding where the format allows it; FFmpeg falls back to the CPU on its own (4:2:2 H.264, ProRes).
+        foreach(var p in inputs){if(o.GpuProcess)args.AddRange(["-hwaccel","auto"]);args.Add("-i");args.Add(p);}
         args.AddRange(["-filter_complex",graph]);
         // Maps first, then settings, as CutLite orders them.
         if(!o.SoundOnly)args.AddRange(["-map","[vout]"]);
@@ -338,9 +350,88 @@ static class Exporter {
         return nvenc.Value;
     }
 
+    // ── Fast copy (smart render) ──
+    // Possible when the sequence is only untouched cuts, one after another on V1 from 0, of files that share a
+    // codec, size and frame rate, each with its own sound unchanged (or no sound at all). Returns why not, or null.
+    public static string? CopyBlocker(Sequence p){
+        var media=p.Media.ToDictionary(m=>m.Id);
+        var pictures=p.Clips.Where(c=>c.Type!="audio").OrderBy(c=>c.Start).ToList();
+        if(pictures.Count==0)return "there is no video on the timeline";
+        if(pictures.Any(c=>c.Type!="video"))return "titles and photos have to be drawn";
+        if(pictures.Any(c=>c.TrackId!="V1"))return "a second picture layer has to be composited";
+        double at=0;
+        foreach(var c in pictures){
+            if(Math.Abs(c.Start-at)>0.02)return "there are gaps between clips";
+            at=c.End;
+            if(c.Speed!=1&&c.Speed!=0)return "a clip has a speed change";
+            if(Grade.Graded(c))return "a clip is graded";
+            if(c.Opacity<0.999||(c.Scale!=1&&c.Scale!=0)||c.PosX!=0||c.PosY!=0||c.Rotation!=0)return "a clip is moved, scaled, rotated or faded";
+            if(c.Crop is {} k&&(k.Top>0||k.Bottom>0||k.Left>0||k.Right>0))return "a clip is cropped";
+            if(c.FadeIn>0.01||c.FadeOut>0.01||c.DissolveIn>0.01||c.DissolveOut>0.01)return "a clip has a fade";
+        }
+        var sources=pictures.Select(c=>media.GetValueOrDefault(c.MediaId??"")).ToList();
+        if(sources.Any(m=>m==null))return "a source file is missing";
+        var f=sources[0]!;
+        if(sources.Any(m=>m!.VideoCodec!=f.VideoCodec||m.Width!=f.Width||m.Height!=f.Height||Math.Abs(m.Fps-f.Fps)>0.01))return "the clips come from different kinds of files";
+        var sound=p.Clips.Where(c=>c.Type=="audio").ToList();
+        if(sound.Count>0){
+            if(p.MasterMuted||Math.Abs(p.MasterVolumeDb)>0.05)return "the master volume is changed";
+            if(p.Tracks.Any(t=>t.Type=="audio"&&(Math.Abs(t.VolumeDb)>0.05||Math.Abs(t.Pan)>0.01||t.Muted||t.Solo)))return "a sound track's volume or pan is changed";
+            if(sound.Count!=pictures.Count)return "the sound is edited separately from the picture";
+            foreach(var a in sound){
+                if(!pictures.Any(v=>v.MediaId==a.MediaId&&Math.Abs(v.Start-a.Start)<0.001&&Math.Abs(v.Duration-a.Duration)<0.001&&Math.Abs(v.SourceIn-a.SourceIn)<0.001))
+                    return "the sound is edited separately from the picture";
+                if(Math.Abs(a.GainDb)>0.05||a.FadeIn>0.01||a.FadeOut>0.01||a.Muted||(a.Speed!=1&&a.Speed!=0))return "a clip's sound is changed";
+            }
+        }
+        return null;
+    }
+    public static string? CopySourceExtension(Sequence p){
+        var first=p.Clips.Where(c=>c.Type=="video").OrderBy(c=>c.Start).FirstOrDefault();
+        var m=first==null?null:p.Media.Find(x=>x.Id==first.MediaId);
+        var ext=m==null?".mov":Path.GetExtension(m.Path).ToLowerInvariant();
+        return ext is ".mov" or ".mp4" or ".m4v" or ".mkv"?(ext==".m4v"?".mp4":ext):".mov";
+    }
+    // Copies each cut without re-encoding (starting at the keyframe before its in point), then joins them.
+    static async Task<string?> RunCopy(Sequence p,ExportOptions o,Action<int> progress,CancellationToken token){
+        var pictures=p.Clips.Where(c=>c.Type=="video").OrderBy(c=>c.Start).ToList();
+        bool sound=p.Clips.Any(c=>c.Type=="audio");
+        var dir=Path.Combine(Media.Root,"copy-parts");
+        try{if(Directory.Exists(dir))Directory.Delete(dir,true);}catch{}
+        Directory.CreateDirectory(dir);
+        var list=new StringBuilder();
+        for(int i=0;i<pictures.Count;i++){
+            var c=pictures[i];var m=p.Media.Find(x=>x.Id==c.MediaId)!;
+            var part=Path.Combine(dir,$"part{i:000}{o.Extension}");
+            var args=new List<string>{"-y","-hide_banner","-loglevel","error","-progress","pipe:1","-ss",F3(c.SourceIn),"-i",m.Path,"-t",F3(c.Duration),
+                "-map","0:v:0"};
+            if(sound)args.AddRange(["-map","0:a:0?"]);
+            args.AddRange(["-c","copy","-avoid_negative_ts","make_zero",part]);
+            int k=i;
+            var error=await RunOnce(args,c.Duration,pct=>progress((int)((k+pct/100.0)/(pictures.Count+1)*100)),token);
+            if(error!=null)return error;
+            list.Append($"file '{part.Replace("\\","/").Replace("'","'\\''")}'\n");
+        }
+        var listFile=Path.Combine(dir,"parts.txt");
+        File.WriteAllText(listFile,list.ToString());
+        var join=new List<string>{"-y","-hide_banner","-loglevel","error","-progress","pipe:1","-f","concat","-safe","0","-i",listFile,"-c","copy"};
+        if(o.Extension is ".mov" or ".mp4")join.AddRange(["-movflags","+faststart"]);
+        join.Add(o.OutputPath);
+        var err=await RunOnce(join,TotalDuration(p),pct=>progress((int)((pictures.Count+pct/100.0)/(pictures.Count+1)*100)),token);
+        try{Directory.Delete(dir,true);}catch{}
+        return err;
+    }
+    // About the size of the copied stretches: each source's own data rate times the length used.
+    public static double CopyBytes(Sequence p)=>p.Clips.Where(c=>c.Type=="video").Sum(c=>{
+        var m=p.Media.Find(x=>x.Id==c.MediaId);
+        if(m==null||m.Duration<=0||!File.Exists(m.Path))return 0;
+        return new FileInfo(m.Path).Length/m.Duration*c.Duration;
+    });
+
     // Runs the export with Frameway's bundled FFmpeg (working folder Media.Root, for the LUT paths).
     // progress gets 0..100; the task ends with null on success or FFmpeg's error text.
     public static async Task<string?> Run(Sequence project,ExportOptions o,Action<int> progress,CancellationToken token){
+        if(o.Format=="copy")return await RunCopy(project,o,progress,token);
         var (args,total,_)=Build(project,o);
         if(!TwoPass(o))return await RunOnce(args,total,p=>progress(p),token);
         // Pass 1 studies the picture (no file, no sound); pass 2 writes the file with the bits where they count.

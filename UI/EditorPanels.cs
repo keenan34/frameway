@@ -302,73 +302,7 @@ public partial class EditorView {
     bool exporting;
     CancellationTokenSource? exportStop;
     static string exportFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"Frameway");
-    void ShowExport(){
-        if(Editor.Project.Clips.Count==0){Note("Add clips to the timeline first");return;}
-        Playback.Pause();
-        var p=Editor.Project;
-        var o=new ExportOptions{Width=p.Width,Height=p.Height,Fps=p.Fps,Crf=18,Preset="fast"};
-        ExportCard.Children.Clear();
-        var title=Label("Export MP4",20,"TextPrimary",true);title.SetResourceReference(TextBlock.FontFamilyProperty,"FontDisplay");
-        ExportCard.Children.Add(title);
-        var sub=Label($"H.264 video and AAC sound, {Editor.TotalDuration:0.0} s",12,"TextTertiary");sub.Margin=new Thickness(0,2,0,12);
-        ExportCard.Children.Add(sub);
-        var name=new TextBox{Text=string.Concat(p.Name.Split(Path.GetInvalidFileNameChars()))+".mp4",Height=30,Padding=new Thickness(8,5,8,5),FontSize=13,
-            Background=new SolidColorBrush(Color.FromArgb(0x14,255,255,255)),Foreground=Brushes.White,CaretBrush=Brushes.White,
-            BorderBrush=new SolidColorBrush(Color.FromArgb(0x24,255,255,255))};
-        ExportCard.Children.Add(Field("File name",name));
-        var folder=Label(exportFolder,12,"TextPrimary");folder.TextTrimming=TextTrimming.CharacterEllipsis;folder.TextWrapping=TextWrapping.NoWrap;
-        var browse=new Button{Content="Browse…",Height=28,Padding=new Thickness(12,0,12,0),Margin=new Thickness(8,0,0,0)};browse.SetResourceReference(StyleProperty,"Standard");
-        browse.Click+=(_,_)=>{
-            using var d=new System.Windows.Forms.FolderBrowserDialog{SelectedPath=Directory.Exists(exportFolder)?exportFolder:""};
-            if(Ask?.Invoke(d)==true){exportFolder=d.SelectedPath;folder.Text=exportFolder;}
-        };
-        var where=new DockPanel();DockPanel.SetDock(browse,Dock.Right);where.Children.Add(browse);where.Children.Add(folder);
-        ExportCard.Children.Add(Field("Save to",where));
-        ExportCard.Children.Add(Field("Size",Picker(new[]{($"Sequence  {p.Width} × {p.Height}",p.Width,p.Height),("4K  3840 × 2160",3840,2160),("1440p  2560 × 1440",2560,1440),
-            ("1080p  1920 × 1080",1920,1080),("720p  1280 × 720",1280,720)}.Select(s=>(s.Item1,(Action)(()=>{o.Width=s.Item2;o.Height=s.Item3;}))).ToList())));
-        ExportCard.Children.Add(Field("Frame rate",Picker(new[]{p.Fps,24,25,30,60}.Distinct().Select(f=>($"{Fps(f)} fps"+(f==p.Fps?"  (sequence)":""),(Action)(()=>o.Fps=f))).ToList())));
-        ExportCard.Children.Add(Field("Quality",Picker([("Balanced  (CRF 18, fast)",()=>{o.Crf=18;o.Preset="fast";}),("High  (CRF 16, slower)",()=>{o.Crf=16;o.Preset="medium";}),
-            ("Compact  (CRF 23, quick)",()=>{o.Crf=23;o.Preset="veryfast";})])));
-        var rail=new Border{Height=6,CornerRadius=new CornerRadius(3),Margin=new Thickness(0,16,0,6),Background=new SolidColorBrush(Color.FromArgb(0x1E,255,255,255)),Visibility=Visibility.Collapsed};
-        var fill=new Border{Width=0,HorizontalAlignment=HorizontalAlignment.Left,CornerRadius=new CornerRadius(3)};fill.SetResourceReference(Border.BackgroundProperty,"Accent");
-        rail.Child=fill;ExportCard.Children.Add(rail);
-        var status=Label("",12,"TextSecondary");ExportCard.Children.Add(status);
-        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,18,0,0)};
-        var close=new Button{Content="Cancel",Height=32,MinWidth=96,Margin=new Thickness(0,0,8,0)};close.SetResourceReference(StyleProperty,"Standard");
-        var render=new Button{Content="Render MP4",Height=32,MinWidth=120};render.SetResourceReference(StyleProperty,"AccentButton");
-        buttons.Children.Add(close);buttons.Children.Add(render);ExportCard.Children.Add(buttons);
-        close.Click+=(_,_)=>{if(exporting)exportStop?.Cancel();else HideExport();};
-        render.Click+=async(_,_)=>{
-            var file=name.Text.Trim();
-            if(file=="")return;
-            if(!file.EndsWith(".mp4",StringComparison.OrdinalIgnoreCase))file+=".mp4";
-            try{Directory.CreateDirectory(exportFolder);}catch(Exception ex){status.Text="Can't use that folder: "+ex.Message;return;}
-            o.OutputPath=Path.Combine(exportFolder,file);
-            exporting=true;exportStop=new();render.IsEnabled=false;close.Content="Stop";
-            rail.Visibility=Visibility.Visible;status.Text="Rendering…";
-            var watch=Stopwatch.StartNew();
-            string? error;
-            try{
-                error=await Exporter.Run(Editor.Project,o,pct=>Dispatcher.Invoke(()=>{
-                    fill.Width=rail.ActualWidth*pct/100;
-                    double left=pct>2?watch.Elapsed.TotalSeconds*(100-pct)/pct:0;
-                    status.Text=pct>=100?"Finishing…":$"Rendering  {pct}%"+(left>1?$"  ·  about {(left>=60?$"{left/60:0} min":$"{left:0} s")} left":"");
-                }),exportStop.Token);
-            }catch(OperationCanceledException){error="Stopped";}
-            exporting=false;render.IsEnabled=true;close.Content="Close";
-            if(error==null){
-                status.Text=$"Saved {file} in {watch.Elapsed.TotalSeconds:0} s.";
-                render.Content="Show in folder";
-                render.Click+=(_,_)=>Process.Start(new ProcessStartInfo("explorer.exe",$"/select,\"{o.OutputPath}\""){UseShellExecute=true});
-            }else{
-                fill.Width=0;
-                status.Text=error=="Stopped"?"Export stopped.":"Export failed: "+error.Split('\n').Last().Trim();
-                try{if(File.Exists(o.OutputPath)&&error=="Stopped")File.Delete(o.OutputPath);}catch{}
-            }
-        };
-        ExportLayer.Visibility=Visibility.Visible;
-    }
-    void HideExport(){ExportLayer.Visibility=Visibility.Collapsed;Focus();}
+    void HideExport(){ExportLayer.Visibility=Visibility.Collapsed;ExportFrame.Width=440;Focus();}
     FrameworkElement Field(string label,FrameworkElement control){
         var row=new Grid{Margin=new Thickness(0,0,0,10)};
         row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(96)});

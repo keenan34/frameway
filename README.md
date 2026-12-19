@@ -33,7 +33,8 @@ Built with .NET 8, the [mpv](https://mpv.io) engine, [FFmpeg](https://ffmpeg.org
 - Cut, trim, move, split at the playhead, ripple delete, snap, undo; video and its sound stay linked until you unlink them
 - Two picture tracks (picture-in-picture with opacity, scale and position) and two sound tracks with volume, pan, mute, solo and meters
 - Speed (0.25x to 4x), fades, titles, and per-clip color: camera log profiles (Panasonic V-Log, Sony S-Log3, ARRI LogC3, Apple Log), exposure, contrast, highlights, shadows, warmth, tint, saturation, hue and a look LUT
-- Export to MP4 (H.264 and AAC) with the bundled FFmpeg; projects save themselves, and editing the same clip again picks up where you left off
+- Export page with presets (YouTube 4K, Instagram Reel and 4:5, small file, ProRes archive): MP4 H.264 or H.265 (8- or 10-bit), MOV ProRes (Proxy to HQ), WebM VP9, or sound only (WAV, MP3); CPU or NVIDIA GPU encoding; constant quality or a target bitrate with one or two passes; speed, size, frame rate and sound settings, with an estimated file size
+- Projects save themselves, and editing the same clip again picks up where you left off
 - Built from [CutLite](#credits); its project files, color math and export match CutLite exactly (checked by the tests)
 
 **AI captions, made on your PC**

@@ -177,6 +177,30 @@ static class Tests {
             r==null?"null":$"{r.Width}x{r.Height} {r.Duration}s audio={r.HasAudio}");
         Make("-ss","1.5","-i",output,"-frames:v","1",Path.Combine(dir,"export-1.5s.png"));
         Console.WriteLine($"      frame for a look: {Path.Combine(dir,"export-1.5s.png")}");
+        // Every export format, rendered for real: codec, sound, and how close the size estimate is.
+        bool gpu=Exporter.GpuAvailable().Result;
+        var formats=new List<(string name,ExportOptions o,string codec)>{
+            ("H.264 2-pass 4 Mbps",new(){Format="h264",Bitrate=4,Passes=2,Preset="veryfast"},"h264"),
+            ("H.265 10-bit quality",new(){Format="hevc",TenBit=true,Crf=20,Preset="veryfast"},"hevc"),
+            ("H.265 2-pass 3 Mbps",new(){Format="hevc",Bitrate=3,Passes=2,Preset="veryfast"},"hevc"),
+            ("ProRes 422 HQ",new(){Format="prores",Prores=3},"prores"),
+            ("VP9 quality",new(){Format="vp9",Crf=24,Preset="veryfast"},"vp9"),
+            ("VP9 2-pass 2 Mbps",new(){Format="vp9",Bitrate=2,Passes=2,Preset="veryfast"},"vp9"),
+            ("WAV sound only",new(){Format="wav"},""),
+            ("MP3 sound only",new(){Format="mp3",AudioKbps=256},""),
+        };
+        if(gpu){
+            formats.Add(("H.264 NVENC quality",new(){Format="h264",Gpu=true,Crf=20,Preset="fast"},"h264"));
+            formats.Add(("H.265 NVENC 10-bit 6 Mbps",new(){Format="hevc",Gpu=true,TenBit=true,Bitrate=6,Passes=2,Preset="fast"},"hevc"));
+        }else Console.WriteLine("      (no NVIDIA encoder here; GPU formats skipped)");
+        foreach(var (name,o,codec) in formats){
+            o.OutputPath=Path.Combine(dir,"format-"+string.Concat(name.Where(char.IsLetterOrDigit))+o.Extension);
+            var err=Exporter.Run(e.Project,o,_=>{},default).Result;
+            var got=err==null?MediaInfo.Probe(o.OutputPath):null;
+            double size=File.Exists(o.OutputPath)?new FileInfo(o.OutputPath).Length:0,guess=Exporter.EstimateBytes(e.Project,o);
+            bool ok=err==null&&got!=null&&(o.SoundOnly?!got.HasVideo&&got.HasAudio:got.HasVideo&&got.VideoCodec==codec&&got.HasAudio);
+            Check($"export {name}",ok,err!=null?err.Split('\n').Last():got==null?"unreadable":$"{got.VideoCodec} {size/1e6:0.00} MB, estimate {guess/1e6:0.00} MB");
+        }
     }
 
     static void ProjectOperations(){

@@ -11,6 +11,25 @@ public sealed class ExportOptions {
     public int Crf{get;set;}=18;
     public string Preset{get;set;}="fast";
     public string OutputPath{get;set;}="";
+    // h264 (MP4), hevc (MP4), prores (MOV), vp9 (WebM), wav or mp3 (sound only).
+    public string Format{get;set;}="h264";
+    // NVIDIA NVENC instead of the CPU encoder (H.264 and H.265 only).
+    public bool Gpu{get;set;}
+    // Target video bitrate in Mbps; 0 means constant quality (Crf).
+    public double Bitrate{get;set;}
+    // 2 = two-pass bitrate encoding (CPU encoders; NVENC uses its own multipass).
+    public int Passes{get;set;}=1;
+    // 10-bit H.265 or VP9 (better for graded log footage).
+    public bool TenBit{get;set;}
+    // ProRes: 0 Proxy, 1 LT, 2 422, 3 422 HQ.
+    public int Prores{get;set;}=3;
+    // aac, pcm, opus, mp3 or none; "" picks the format's usual one.
+    public string Audio{get;set;}="";
+    public int AudioKbps{get;set;}=192;
+    public bool SoundOnly=>Format is "wav" or "mp3";
+    public string Extension=>Format switch{"prores"=>".mov","vp9"=>".webm","wav"=>".wav","mp3"=>".mp3",_=>".mp4"};
+    public string AudioCodec=>Audio!=""?Audio:Format switch{"prores"=>"pcm","vp9"=>"opus","wav"=>"pcm","mp3"=>"mp3",_=>"aac"};
+    public string PixelFormat=>Format switch{"prores"=>"yuv422p10le","hevc" or "vp9" when TenBit=>"yuv420p10le",_=>"yuv420p"};
 }
 
 // CutLite's FFmpeg exporter (lib/ffmpeg-exporter.js), ported line for line so a project renders the same:
@@ -68,7 +87,8 @@ static class Exporter {
         return audio.ToDictionary(t=>t.Id,t=>(solo?t.Solo&&!t.Muted:!t.Muted,t.VolumeDb,Clamp(t.Pan,-1,1)));
     }
 
-    public static (List<string> args,double total,string graph) Build(Sequence project,ExportOptions o){
+    // pass/log: for two-pass encoding (pass 1 writes no file).
+    public static (List<string> args,double total,string graph) Build(Sequence project,ExportOptions o,int pass=0,string log=""){
         int width=(int)Math.Max(320,Round((o.Width>0?o.Width:project.Width>0?project.Width:1920)/2d)*2);
         int height=(int)Math.Max(180,Round((o.Height>0?o.Height:project.Height>0?project.Height:1080)/2d)*2);
         double fps=Clamp(o.Fps>0?o.Fps:project.Fps>0?project.Fps:30,10,120);
@@ -141,9 +161,11 @@ static class Exporter {
                 current=after;
             }
         }
+        var pix=o.PixelFormat;
         parts.Add($"[{current}]"+(graded
-            ?"format=rgb24,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"
-            :"format=yuv420p")+"[vout]");
+            ?$"format=rgb24,scale=out_color_matrix=bt709:out_range=tv,format={pix},setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+            :$"format={pix}")+"[vout]");
+        int soundFrom=parts.Count;
 
         var tracks=AudioTracks(project.Tracks);
         var audio=project.Clips.Where(c=>c.Type=="audio"&&!c.Muted&&tracks.TryGetValue(c.TrackId,out var ti)&&ti.active
@@ -176,19 +198,130 @@ static class Exporter {
             parts.Add($"{mix}{master},alimiter=limit=0.98[aout]");
         }else parts.Add($"anullsrc=r=48000:cl=stereo,atrim=0:{F3(total)}[aout]");
 
-        var graph=string.Join(';',parts);
+        // Sound-only exports leave the picture out of the graph (an unused output would be an error).
+        var graph=string.Join(';',o.SoundOnly?parts.Skip(soundFrom):parts);
         var args=new List<string>{"-y","-hide_banner","-loglevel","error","-progress","pipe:1"};
         foreach(var p in inputs){args.Add("-i");args.Add(p);}
-        args.AddRange(["-filter_complex",graph,"-map","[vout]","-map","[aout]","-c:v","libx264","-preset",preset,"-crf",crf.ToString(),"-pix_fmt","yuv420p"]);
-        if(graded)args.AddRange(["-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709"]);
-        args.AddRange(["-r",N(fps),"-c:a","aac","-b:a","192k","-movflags","+faststart",o.OutputPath]);
+        args.AddRange(["-filter_complex",graph]);
+        // Maps first, then settings, as CutLite orders them.
+        if(!o.SoundOnly)args.AddRange(["-map","[vout]"]);
+        if(o.AudioCodec!="none")args.AddRange(["-map","[aout]"]);
+        if(!o.SoundOnly){
+            args.AddRange(VideoArgs(o,crf,preset,pass,log));
+            if(graded)args.AddRange(["-color_primaries","bt709","-color_trc","bt709","-colorspace","bt709"]);
+            args.AddRange(["-r",N(fps)]);
+            // Pass 1 writes nothing: the null muxer discards the picture and the sound.
+            if(pass==1){args.AddRange(["-f","null","NUL"]);return (args,total,graph);}
+        }
+        if(o.AudioCodec!="none")args.AddRange(AudioArgs(o));
+        if(o.Extension is ".mp4" or ".mov")args.AddRange(["-movflags","+faststart"]);
+        args.Add(o.OutputPath);
         return (args,total,graph);
+    }
+
+    // Encoder settings. The default (H.264, CPU, constant quality) is exactly CutLite's.
+    static List<string> VideoArgs(ExportOptions o,int crf,string preset,int pass,string log){
+        var a=new List<string>();
+        string Mb(double m)=>N(Math.Round(m*1000))+"k";
+        bool rate=o.Bitrate>0;
+        switch(o.Format){
+            case "prores":
+                a.AddRange(["-c:v","prores_ks","-profile:v",Math.Clamp(o.Prores,0,3).ToString(),"-vendor","apl0","-pix_fmt","yuv422p10le"]);
+                break;
+            case "vp9":
+                a.AddRange(["-c:v","libvpx-vp9","-row-mt","1","-deadline","good","-cpu-used",preset switch{"veryfast"=>"5","fast"=>"3","medium"=>"2",_=>"1"}]);
+                if(rate)a.AddRange(["-b:v",Mb(o.Bitrate)]);else a.AddRange(["-crf",(crf+13).ToString(),"-b:v","0"]);
+                a.AddRange(["-pix_fmt",o.PixelFormat]);
+                if(pass>0)a.AddRange(["-pass",pass.ToString(),"-passlogfile",log]);
+                break;
+            default:{
+                bool hevc=o.Format=="hevc";
+                if(o.Gpu){
+                    // NVENC: p1 (fastest) to p7 (best); quality mode uses constant quality (cq).
+                    a.AddRange(["-c:v",hevc?"hevc_nvenc":"h264_nvenc","-preset",preset switch{"veryfast"=>"p2","fast"=>"p4","medium"=>"p5",_=>"p7"},"-tune","hq"]);
+                    if(rate)a.AddRange(["-rc","vbr","-b:v",Mb(o.Bitrate),"-maxrate",Mb(o.Bitrate*1.5),"-bufsize",Mb(o.Bitrate*2)]);
+                    else a.AddRange(["-rc","vbr","-cq",(crf+(hevc?2:1)).ToString(),"-b:v","0"]);
+                    if(o.Passes>1)a.AddRange(["-multipass","fullres"]);
+                    a.AddRange(["-pix_fmt",o.PixelFormat=="yuv420p10le"?"p010le":"yuv420p"]);
+                }else if(hevc){
+                    a.AddRange(["-c:v","libx265","-preset",preset]);
+                    if(rate)a.AddRange(["-b:v",Mb(o.Bitrate),"-maxrate",Mb(o.Bitrate*1.5),"-bufsize",Mb(o.Bitrate*2)]);else a.AddRange(["-crf",(crf+4).ToString()]);
+                    a.AddRange(["-pix_fmt",o.PixelFormat]);
+                    if(pass>0)a.AddRange(["-x265-params",$"pass={pass}:stats={log}"]);
+                }else{
+                    a.AddRange(["-c:v","libx264","-preset",preset]);
+                    if(rate)a.AddRange(["-b:v",Mb(o.Bitrate),"-maxrate",Mb(o.Bitrate*1.5),"-bufsize",Mb(o.Bitrate*2)]);else a.AddRange(["-crf",crf.ToString()]);
+                    a.AddRange(["-pix_fmt","yuv420p"]);
+                    if(pass>0)a.AddRange(["-pass",pass.ToString(),"-passlogfile",log]);
+                }
+                if(hevc)a.AddRange(["-tag:v","hvc1"]); // plays in Apple's players and Windows Photos
+                break;
+            }
+        }
+        return a;
+    }
+    static List<string> AudioArgs(ExportOptions o)=>o.AudioCodec switch{
+        "pcm"=>["-c:a","pcm_s24le"],
+        "opus"=>["-c:a","libopus","-b:a",$"{o.AudioKbps}k"],
+        "mp3"=>["-c:a","libmp3lame","-b:a",$"{o.AudioKbps}k"],
+        _=>["-c:a","aac","-b:a",$"{o.AudioKbps}k"],
+    };
+    // Two passes are a CPU-encoder feature in bitrate mode (NVENC does its own multipass in one run).
+    public static bool TwoPass(ExportOptions o)=>o.Passes>1&&o.Bitrate>0&&!o.Gpu&&o.Format is "h264" or "hevc" or "vp9";
+
+    // Expected file size in bytes. Bitrate mode is close to exact; quality mode is an estimate from
+    // typical bits per pixel at that quality (real footage varies with detail and motion).
+    public static double EstimateBytes(Sequence project,ExportOptions o){
+        double seconds=TotalDuration(project);
+        int w=o.Width>0?o.Width:project.Width,h=o.Height>0?o.Height:project.Height;
+        double fps=o.Fps>0?o.Fps:project.Fps>0?project.Fps:30,pixels=(double)w*h*fps;
+        double audio=o.AudioCodec switch{"none"=>0,"pcm"=>48000*2*24,_=>o.AudioKbps*1000.0};
+        double video=0;
+        if(!o.SoundOnly){
+            if(o.Format=="prores"){
+                // Apple's ProRes data rates at 1080p29.97, scaled by pixels per second.
+                double mbps=o.Prores switch{0=>45,1=>102,2=>147,_=>220};
+                video=mbps*1e6*pixels/(1920*1080*29.97);
+            }else if(o.Bitrate>0)video=o.Bitrate*1e6;
+            else{
+                double bpp=0.10*Math.Pow(2,(18-o.Crf)/6.0);
+                if(o.Format=="hevc")bpp*=0.6;else if(o.Format=="vp9")bpp*=0.65;
+                if(o.Gpu)bpp*=1.25;
+                video=bpp*pixels;
+            }
+        }
+        return (video+audio)/8*seconds*1.01;
+    }
+
+    // Can this PC encode on the NVIDIA GPU? Tried once with a tiny test frame.
+    static bool? nvenc;
+    public static async Task<bool> GpuAvailable(){
+        if(nvenc is {} known)return known;
+        try{
+            var bundled=Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
+            var info=new ProcessStartInfo(File.Exists(bundled)?bundled:"ffmpeg.exe"){UseShellExecute=false,CreateNoWindow=true,RedirectStandardError=true,RedirectStandardOutput=true};
+            foreach(var a in new[]{"-v","error","-f","lavfi","-i","color=black:s=256x256:d=0.2","-c:v","h264_nvenc","-f","null","-"})info.ArgumentList.Add(a);
+            using var p=Process.Start(info)!;
+            _=p.StandardOutput.ReadToEndAsync();await p.StandardError.ReadToEndAsync();await p.WaitForExitAsync();
+            nvenc=p.ExitCode==0;
+        }catch{nvenc=false;}
+        return nvenc.Value;
     }
 
     // Runs the export with Frameway's bundled FFmpeg (working folder Media.Root, for the LUT paths).
     // progress gets 0..100; the task ends with null on success or FFmpeg's error text.
     public static async Task<string?> Run(Sequence project,ExportOptions o,Action<int> progress,CancellationToken token){
         var (args,total,_)=Build(project,o);
+        if(!TwoPass(o))return await RunOnce(args,total,p=>progress(p),token);
+        // Pass 1 studies the picture (no file, no sound); pass 2 writes the file with the bits where they count.
+        Directory.CreateDirectory(Media.Root);
+        const string log="export-pass"; // relative to Media.Root, where FFmpeg runs
+        var error=await RunOnce(Build(project,o,1,log).args,total,p=>progress(p/2),token);
+        if(error==null)error=await RunOnce(Build(project,o,2,log).args,total,p=>progress(50+p/2),token);
+        try{foreach(var f in Directory.GetFiles(Media.Root,"export-pass*"))File.Delete(f);}catch{}
+        return error;
+    }
+    static async Task<string?> RunOnce(List<string> args,double total,Action<int> progress,CancellationToken token){
         var bundled=Path.Combine(AppContext.BaseDirectory,"ffmpeg.exe");
         var info=new ProcessStartInfo(File.Exists(bundled)?bundled:"ffmpeg.exe"){UseShellExecute=false,CreateNoWindow=true,
             RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=Media.Root};
